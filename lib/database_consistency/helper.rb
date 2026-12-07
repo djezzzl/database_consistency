@@ -195,8 +195,9 @@ module DatabaseConsistency
     # Returns the WHERE SQL of a uniqueness `conditions` proc, ready to be used
     # as a partial index predicate, or nil when it cannot be used safely: the
     # proc fails, builds more than a plain `where` (order, joins, ...), or its
-    # predicate reads a subquery or another table. Procs taking the record are
-    # refused, since their predicate can vary per record.
+    # predicate reads a subquery or another table, or uses SQL this helper
+    # cannot read safely. Procs taking the record are refused, since their
+    # predicate can vary per record.
     def partial_index_where_sql(model, conditions)
       return nil unless conditions.arity.zero?
 
@@ -208,9 +209,25 @@ module DatabaseConsistency
       return nil unless sql.start_with?(prefix)
 
       where_sql = strip_table_qualifier(sql.delete_prefix(prefix), model.quoted_table_name)
-      where_sql unless foreign_reference?(where_sql)
+      where_sql unless foreign_reference?(where_sql) || unsafe_index_predicate?(where_sql)
     rescue StandardError
       nil
+    end
+
+    # SQL keywords that may be followed by a parenthesis without being a call.
+    PREDICATE_KEYWORDS = %w[AND OR NOT IN IS LIKE ILIKE BETWEEN].freeze
+
+    # Refuses predicates this helper cannot read safely: literal forms other
+    # than plain single-quoted strings (backslash escapes, `E'...'`,
+    # `$$...$$`), and function calls or `CURRENT_*`-style values, which may be
+    # nondeterministic and so rejected in an index predicate.
+    def unsafe_index_predicate?(sql)
+      return true if sql.match?(/[\\$]/)
+
+      unquoted = sql.gsub(CONDITION_LITERAL, "''")
+      return true if unquoted.match?(/[\w&]''/) || unquoted.match?(/\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i)
+
+      unquoted.scan(/\b([A-Za-z_]\w*)\s*\(/).flatten.any? { |name| !PREDICATE_KEYWORDS.include?(name.upcase) }
     end
 
     # Older Active Record versions leave empty values (e.g. `references: []`)

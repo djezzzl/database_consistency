@@ -211,6 +211,29 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       end
     end
 
+    context 'with a list of values' do
+      let(:conditions) { -> { where(account_id: [1, 2]) } }
+
+      it { is_expected.to match(/account_id.? IN \(1, 2\)/) }
+    end
+
+    [
+      'name = $$"entities".draft$$',
+      %q(name = E'it\\'s "entities".draft'),
+      "name = 'a\\b'",
+      'name = CURRENT_TIMESTAMP',
+      'lower(name) = name'
+    ].each do |predicate|
+      context "with a predicate that cannot be read safely: #{predicate}" do
+        let(:conditions) do
+          sql = predicate
+          -> { where(sql) }
+        end
+
+        it { is_expected.to be_nil }
+      end
+    end
+
     context 'with empty relation values, as hash conditions leave on older Active Record' do
       let(:conditions) { -> { where(name: 'a').tap(&:references!) } }
 
