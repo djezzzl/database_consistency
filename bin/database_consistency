@@ -63,12 +63,22 @@ opt_parser = OptionParser.new do |opts|
   end
 end
 
+parse_streams = [$stdout, $stderr]
 begin
   opt_parser.parse!
 rescue OptionParser::ParseError => e
-  # Resolve the format using the same parser, including abbreviations and option-value consumption.
   parse_error ||= e
+  # Automatic parser commands must not print or exit while recovering an already-invalid invocation.
+  require 'stringio'
+  $stdout = StringIO.new
+  $stderr = StringIO.new
   retry
+rescue SystemExit
+  raise unless parse_error
+
+  retry
+ensure
+  $stdout, $stderr = parse_streams
 end
 
 if parse_error

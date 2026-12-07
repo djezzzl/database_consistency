@@ -115,6 +115,7 @@ caught execution errors. Unhandled startup/configuration errors also produce an 
 Option-parsing errors also produce an error document when the selected `--format` is `json`, even if an invalid
 option appears before it. Format recovery uses the same option parser, including abbreviations and option values;
 the last valid format selection wins. Arguments after `--` are positional, not format selections.
+Help, version, and completion commands cannot hide an earlier option error during recovery.
 
 The version-1 envelope is:
 

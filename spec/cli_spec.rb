@@ -220,6 +220,32 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
     expect(status.exitstatus).to eq(1)
   end
 
+  it 'preserves argument errors when recovery reaches automatic parser commands' do
+    %w[--version --*-completion-bash=--].each do |command|
+      [['--format=json', '--unknown', command], ['--unknown', command, '--format=json']].each do |args|
+        stdout, _stderr, status = run_cli(*args)
+
+        expect(JSON.parse(stdout).fetch('errors').first.fetch('class')).to eq('OptionParser::InvalidOption')
+        expect(status.exitstatus).to eq(1)
+      end
+    end
+  end
+
+  it 'preserves ordinary help and automatic parser commands on valid invocations' do
+    stdout, _stderr, status = run_cli('--help')
+    expect(stdout).to include('Usage:', '--format=FORMAT')
+    expect(status.exitstatus).to eq(0)
+
+    stdout, _stderr, status = run_cli('--*-completion-bash=--')
+    expect(stdout).to include('--format=')
+    expect(status.exitstatus).to eq(0)
+
+    stdout, stderr, status = run_cli('--version')
+    expect(stdout).to eq('')
+    expect(stderr).to include('version unknown')
+    expect(status.exitstatus).to eq(1)
+  end
+
   it 'does not treat positional arguments after -- as a JSON format request' do
     stdout, _stderr, status = run_cli('--unknown', '--', '--format=json')
 
