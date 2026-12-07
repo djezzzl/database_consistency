@@ -217,17 +217,37 @@ module DatabaseConsistency
     # SQL keywords that may be followed by a parenthesis without being a call.
     PREDICATE_KEYWORDS = %w[AND OR NOT IN IS LIKE ILIKE BETWEEN].freeze
 
-    # Refuses predicates this helper cannot read safely: literal forms other
-    # than plain single-quoted strings (backslash escapes, `E'...'`,
-    # `$$...$$`), and function calls or `CURRENT_*`-style values, which may be
-    # nondeterministic and so rejected in an index predicate.
+    # Literal values PostgreSQL resolves to the current time when an index is
+    # created, which would freeze a predicate the validation reevaluates.
+    RELATIVE_TIME_LITERAL = /\b(?:now|today|tomorrow|yesterday)\b/i.freeze
+
+    # Refuses predicates this helper cannot read safely: comments, literal
+    # forms other than plain single-quoted strings (backslash escapes,
+    # `E'...'`, `$$...$$`), relative time literals, and function calls or
+    # `CURRENT_*`-style values, which may be nondeterministic.
     def unsafe_index_predicate?(sql)
-      return true if sql.match?(/[\\$]/)
+      return true if sql.match?(%r{[\\$]|--|/\*})
+      return true if sql.scan(CONDITION_LITERAL).any? { |literal| literal.match?(RELATIVE_TIME_LITERAL) }
 
       unquoted = sql.gsub(CONDITION_LITERAL, "''")
-      return true if unquoted.match?(/[\w&]''/) || unquoted.match?(/\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i)
+      unquoted.match?(/[\w&]''|\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i) || function_call?(unquoted)
+    end
 
-      unquoted.scan(/\b([A-Za-z_]\w*)\s*\(/).flatten.any? { |name| !PREDICATE_KEYWORDS.include?(name.upcase) }
+    # Whether a parenthesis follows anything other than an operator, another
+    # parenthesis, or a predicate keyword, as in `random()` or `"random"()`.
+    def function_call?(unquoted)
+      unquoted.scan(/([^\s(]*)\s*\(/).flatten.any? do |token|
+        !(token.empty? || token.match?(%r{[=<>!,+*/-]\z}) || PREDICATE_KEYWORDS.include?(token.upcase))
+      end
+    end
+
+    # Fills `%<name>s` placeholders in one pass, so inserted values are never
+    # expanded again.
+    def fill_template(template, values)
+      values = values.transform_keys(&:to_s)
+      template.gsub(/%<(\w+)>s/) do |placeholder|
+        values.key?(Regexp.last_match(1)) ? values[Regexp.last_match(1)].to_s : placeholder
+      end
     end
 
     # Older Active Record versions leave empty values (e.g. `references: []`)

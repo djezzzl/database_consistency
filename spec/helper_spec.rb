@@ -211,6 +211,12 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       end
     end
 
+    context 'with grouped predicates' do
+      let(:conditions) { -> { where("(name = 'x') OR (account_id IN (1, 2))") } }
+
+      it { is_expected.to include("(name = 'x') OR (account_id IN (1, 2))") }
+    end
+
     context 'with a list of values' do
       let(:conditions) { -> { where(account_id: [1, 2]) } }
 
@@ -222,7 +228,10 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       %q(name = E'it\\'s "entities".draft'),
       "name = 'a\\b'",
       'name = CURRENT_TIMESTAMP',
-      'lower(name) = name'
+      'lower(name) = name',
+      '"random"() > 0',
+      'random/**/() > 0',
+      "created_at >= 'today'::timestamp"
     ].each do |predicate|
       context "with a predicate that cannot be read safely: #{predicate}" do
         let(:conditions) do

@@ -37,7 +37,7 @@ module DatabaseConsistency
         end
 
         def where_digest
-          Digest::SHA256.hexdigest(report.index_where).first(8)
+          Digest::SHA256.hexdigest([report.table_name, *report.columns, report.index_where].join("\0")).first(8)
         end
       end
     end

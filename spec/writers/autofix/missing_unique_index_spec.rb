@@ -3,11 +3,12 @@
 RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlite, :mysql, :postgresql do
   let(:writer) { described_class.new(report) }
   let(:index_where_error) { nil }
+  let(:columns) { %w[account_id] }
   let(:report) do
     double(
       'report',
       table_name: 'entities',
-      columns: %w[account_id],
+      columns: columns,
       index_where: index_where,
       index_where_error: index_where_error
     )
@@ -50,6 +51,27 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
 
     it 'names the migration apart from a plain index on the same columns' do
       expect(writer.send(:migration_name)).to match(/\Aadd_entities_account_id_\h{8}_partial_index\z/)
+    end
+  end
+
+  context 'when the conditions contain a template placeholder' do
+    let(:index_where) { %("name" = '%<migration_name>s') }
+
+    it 'writes the conditions unchanged' do
+      expect(eval(written_migration[/where: (.+)\n/, 1])).to eq(index_where) # rubocop:disable Security/Eval
+    end
+  end
+
+  context 'when long column names share a truncated index name' do
+    let(:index_where) { '"is_default" = TRUE' }
+    let(:columns) { %w[account_identifier_for_external_service_a] }
+
+    it 'still gives the index a distinct name' do
+      other = described_class.new(
+        double('report', table_name: 'entities', columns: %w[account_identifier_for_external_service_b],
+                         index_where: index_where, index_where_error: nil)
+      )
+      expect(writer.send(:index_name)).not_to eq(other.send(:index_name))
     end
   end
 
