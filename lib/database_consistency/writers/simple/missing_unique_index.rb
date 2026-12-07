@@ -25,7 +25,8 @@ module DatabaseConsistency
             table_name: report.table_name,
             columns: report.columns,
             unique: true,
-            index_where: report.index_where
+            index_where: report.index_where,
+            index_where_error: report.index_where_error
           }
         end
       end

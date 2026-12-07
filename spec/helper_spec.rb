@@ -199,6 +199,26 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       end
     end
 
+    context 'with a string literal that looks like the table name' do
+      let(:literal) { "#{klass.quoted_table_name}.x" }
+      let(:conditions) do
+        literal_value = literal
+        -> { where(name: literal_value) }
+      end
+
+      it 'keeps the literal unchanged' do
+        expect(where_sql).to include("'#{literal}'")
+      end
+    end
+
+    context 'with empty relation values, as hash conditions leave on older Active Record' do
+      let(:conditions) { -> { where(name: 'a').tap(&:references!) } }
+
+      it 'returns the predicate' do
+        expect(where_sql).to match(/name.? = 'a'/)
+      end
+    end
+
     context 'with more than a where' do
       let(:conditions) { -> { where(name: 'a').order(:id) } }
 
@@ -217,8 +237,8 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       it { is_expected.to be_nil }
     end
 
-    context 'with a proc that needs the record' do
-      let(:conditions) { ->(record) { where(name: record.name) } }
+    context 'with a proc that takes the record' do
+      let(:conditions) { proc { |record| where(name: record ? record.name : 'fallback') } }
 
       it { is_expected.to be_nil }
     end

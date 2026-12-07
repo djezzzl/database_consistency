@@ -157,7 +157,7 @@ module DatabaseConsistency
       where_part = sql.split(/\bWHERE\b/i, 2).last
       return nil unless where_part
 
-      normalize_condition_sql(where_part.gsub("#{model.quoted_table_name}.", ''))
+      normalize_condition_sql(strip_table_qualifier(where_part, model.quoted_table_name))
     rescue StandardError
       nil
     end
@@ -195,19 +195,35 @@ module DatabaseConsistency
     # Returns the WHERE SQL of a uniqueness `conditions` proc, ready to be used
     # as a partial index predicate, or nil when it cannot be used safely: the
     # proc fails, builds more than a plain `where` (order, joins, ...), or its
-    # predicate reads a subquery or another table.
+    # predicate reads a subquery or another table. Procs taking the record are
+    # refused, since their predicate can vary per record.
     def partial_index_where_sql(model, conditions)
+      return nil unless conditions.arity.zero?
+
       relation = model.unscoped.instance_exec(&conditions)
-      return nil unless (relation.values.keys - %i[where bind]).empty?
+      return nil unless plain_where_relation?(relation)
 
       prefix = "#{model.unscoped.to_sql} WHERE "
       sql = relation.to_sql
       return nil unless sql.start_with?(prefix)
 
-      where_sql = sql.delete_prefix(prefix).gsub("#{model.quoted_table_name}.", '')
+      where_sql = strip_table_qualifier(sql.delete_prefix(prefix), model.quoted_table_name)
       where_sql unless foreign_reference?(where_sql)
     rescue StandardError
       nil
+    end
+
+    # Older Active Record versions leave empty values (e.g. `references: []`)
+    # behind for plain hash conditions, so only non-empty values count.
+    def plain_where_relation?(relation)
+      (relation.values.reject { |_, value| value.blank? }.keys - %i[where bind]).empty?
+    end
+
+    # Removes `table.` qualifiers outside string literals.
+    def strip_table_qualifier(sql, quoted_table_name)
+      sql.gsub(/#{CONDITION_LITERAL}|#{Regexp.escape("#{quoted_table_name}.")}/) do |match|
+        match.start_with?("'") ? match : ''
+      end
     end
 
     # Matches a subquery or a qualified `table.column` reference once string

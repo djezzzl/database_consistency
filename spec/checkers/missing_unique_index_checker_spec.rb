@@ -329,6 +329,31 @@ RSpec.describe DatabaseConsistency::Checkers::MissingUniqueIndexChecker, :sqlite
     end
   end
 
+  context 'when uniqueness conditions have a literal that looks like a table qualifier' do
+    let(:attribute) { :account_id }
+    let(:klass) do
+      define_class do |klass|
+        klass.validates :account_id, uniqueness: { conditions: -> { where(name: "#{quoted_table_name}.draft") } }
+      end
+    end
+
+    before do
+      skip('Partial indexes are not supported') unless ActiveRecord::Base.connection.supports_partial_index?
+
+      define_database_with_entity do |table|
+        table.integer :account_id
+        table.string :name
+      end
+      where_sql = described_class.new(model, attribute, validator).report.index_where
+      ActiveRecord::Base.connection.add_index(:entities, :account_id, unique: true, where: where_sql)
+    end
+
+    it 'keeps the literal and accepts the index built from it' do
+      expect(ActiveRecord::Base.connection.indexes(:entities).first.where).to include('"entities".draft')
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+  end
+
   context 'when uniqueness conditions cannot be an index WHERE clause' do
     let(:attribute) { :account_id }
     let(:klass) do

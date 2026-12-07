@@ -24,7 +24,7 @@ module DatabaseConsistency
 
         def migration
           attributes.merge(migration_configuration(migration_name)).reduce(File.read(template_path)) do |str, (k, v)|
-            str.gsub("%<#{k}>s", v.to_s)
+            str.gsub("%<#{k}>s") { v.to_s }
           end
         end
       end

@@ -39,7 +39,7 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
   end
 
   context 'when the validation has conditions' do
-    let(:index_where) { %("is_default" = TRUE AND "name" != 'a"\#{x}') }
+    let(:index_where) { %("is_default" = TRUE AND "name" != 'a"\#{x}\\b\\\\c') }
 
     it 'writes a partial unique index with the conditions as a Ruby string' do
       expect(written_migration).to match(

@@ -48,7 +48,7 @@ module DatabaseConsistency
 
         def message_text
           attributes.reduce(template) do |str, (k, v)|
-            str.gsub("%<#{k}>s", v.to_s)
+            str.gsub("%<#{k}>s") { v.to_s }
           end
         end
 
