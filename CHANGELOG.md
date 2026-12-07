@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Document the first-run journey (setup, audit, TODO baseline, GitHub Actions) and verify the TODO baseline workflow in the integration tests.
 - Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
 
 ### [3.1.2] - 2026/10/30
