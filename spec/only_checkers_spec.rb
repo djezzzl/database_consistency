@@ -10,11 +10,14 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
       table.string :name
     end
 
-    define_class do |klass|
+    entity = define_class do |klass|
       klass.validates :email, presence: true
       klass.validates :name, uniqueness: true
     end
+    allow(ActiveRecord::Base).to receive(:descendants).and_return([entity])
   end
+
+  after { DatabaseConsistency::RescueError.instance_variable_set(:@singleton, nil) }
 
   def audit(**opts)
     output = StringIO.new
