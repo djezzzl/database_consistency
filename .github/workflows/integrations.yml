@@ -47,5 +47,5 @@ jobs:
       - name: Run to-do generations
         run: bundle exec database_consistency -g
 
-      - name: Verify the to-do file is loaded explicitly
-        run: bundle exec database_consistency -c .database_consistency.todo.yml
+      - name: Verify the to-do files are loaded explicitly
+        run: bundle exec database_consistency $(for f in .database_consistency.todo*.yml; do printf -- '-c %s ' "$f"; done)
