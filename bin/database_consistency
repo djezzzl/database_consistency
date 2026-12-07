@@ -60,7 +60,24 @@ opt_parser = OptionParser.new do |opts|
   end
 end
 
-opt_parser.parse!
+format_args = ARGV.take_while { |argument| argument != '--' }
+requested_formats = format_args.each_with_index.map do |argument, index|
+  if argument.start_with?('--format=')
+    argument.split('=', 2).last
+  elsif argument == '--format'
+    format_args[index + 1]
+  end
+end.compact
+
+begin
+  opt_parser.parse!
+rescue OptionParser::ParseError => e
+  if requested_formats.last == 'json'
+    require_relative '../lib/database_consistency/writers/json_writer'
+    DatabaseConsistency::Writers::JsonWriter.write([], errors: [e])
+  end
+  raise
+end
 
 if options[:format] == 'json'
   require_relative '../lib/database_consistency/writers/json_writer'

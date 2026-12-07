@@ -112,6 +112,8 @@ The default (or `--format=text`) keeps the existing text output. JSON is an audi
 JSON mode writes one document to stdout and routes configuration, Rails startup, and error diagnostics to stderr.
 Exit status remains `0` for an audit without failing checks or execution errors, and `1` for failing checks or
 caught execution errors. Unhandled startup/configuration errors also produce an error document and a nonzero exit.
+Option-parsing errors also produce an error document when the last explicit `--format` argument requests `json`,
+even if an invalid option appears before it. Arguments after `--` are positional, not format selections.
 
 The version-1 envelope is:
 

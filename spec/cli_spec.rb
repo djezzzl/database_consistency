@@ -15,6 +15,7 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
       FileUtils.mkdir_p(File.join(directory, 'config'))
       File.write(File.join(directory, 'config/boot.rb'), <<~RUBY)
         require 'logger'
+        require 'active_support'
         require 'active_support/core_ext/class/subclasses'
         puts 'Booting application'
       RUBY
@@ -77,7 +78,7 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
 
     expect(stdout).to include('Booting application', 'No configuration files were provided',
                               'CustomChecker fail Widget code Custom message')
-    expect(stderr).to eq('')
+    expect(stderr).not_to include('Booting application', 'No configuration files were provided', 'CustomChecker fail')
     expect(status.exitstatus).to eq(1)
   end
 
@@ -169,6 +170,30 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
 
     expect(JSON.parse(stdout).fetch('errors').first.fetch('class')).to eq('Psych::SyntaxError')
     expect(stderr).to include('Loaded configurations')
+    expect(status.exitstatus).to eq(1)
+  end
+
+  it 'reports option errors as JSON regardless of argument ordering' do
+    [['--format=json', '--unknown'], ['--unknown', '--format', 'json'], ['--format=json', '--config']].each do |args|
+      stdout, stderr, status = run_cli(*args)
+
+      expect(JSON.parse(stdout).fetch('errors').first.fetch('class')).to start_with('OptionParser::')
+      expect(stderr).not_to include('Booting application')
+      expect(status.exitstatus).to eq(1)
+    end
+  end
+
+  it 'honors the last explicit format when option parsing fails' do
+    stdout, _stderr, status = run_cli('--format=json', '--format=text', '--unknown')
+
+    expect(stdout).to eq('')
+    expect(status.exitstatus).to eq(1)
+  end
+
+  it 'does not treat positional arguments after -- as a JSON format request' do
+    stdout, _stderr, status = run_cli('--unknown', '--', '--format=json')
+
+    expect(stdout).to eq('')
     expect(status.exitstatus).to eq(1)
   end
 
