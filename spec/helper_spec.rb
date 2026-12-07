@@ -231,7 +231,8 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       'lower(name) = name',
       '"random"() > 0',
       'random/**/() > 0',
-      "created_at >= 'today'::timestamp"
+      "created_at >= 'today'::timestamp",
+      'name::date >= account_id'
     ].each do |predicate|
       context "with a predicate that cannot be read safely: #{predicate}" do
         let(:conditions) do

@@ -224,14 +224,14 @@ module DatabaseConsistency
 
     # Refuses predicates this helper cannot read safely: comments, literal
     # forms other than plain single-quoted strings (backslash escapes,
-    # `E'...'`, `$$...$$`), date and time literals, and function calls or
-    # `CURRENT_*`-style values, which may be nondeterministic.
+    # `E'...'`, `$$...$$`), date and time literals, and casts, function calls
+    # or `CURRENT_*`-style values, which may be nondeterministic.
     def unsafe_index_predicate?(sql)
       return true if sql.match?(%r{[\\$]|--|/\*})
       return true if sql.scan(CONDITION_LITERAL).any? { |literal| literal.match?(TIME_LITERAL) }
 
       unquoted = sql.gsub(CONDITION_LITERAL, "''")
-      unquoted.match?(/[\w&]''|\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i) || function_call?(unquoted)
+      unquoted.match?(/[\w&]''|::|\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i) || function_call?(unquoted)
     end
 
     # Whether a parenthesis follows anything other than an operator, another
