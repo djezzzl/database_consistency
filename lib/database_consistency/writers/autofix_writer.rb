@@ -74,8 +74,9 @@ module DatabaseConsistency
         klass&.new(report)
       end
 
+      # The same change may be needed in tables with equal names in different databases.
       def unique_key(generator)
-        [generator.class, generator.attributes]
+        [generator.class, generator.attributes, generator.migrations_directory]
       end
     end
   end

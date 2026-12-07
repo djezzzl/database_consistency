@@ -35,4 +35,19 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::RedundantIndex, :sqlite, :
       )
     end
   end
+
+  describe '#fix! for a database that does not run migrations' do
+    before do
+      allow(writer).to receive(:migratable_database?).and_return(false)
+      allow(writer).to receive(:database_name).and_return('animals_replica')
+      allow(File).to receive(:write)
+    end
+
+    it 'skips the migration instead of writing it elsewhere' do
+      expect { writer.fix! }.to output(
+        /Skipping migration remove_index_users_on_email_index because database animals_replica/
+      ).to_stdout
+      expect(File).not_to have_received(:write)
+    end
+  end
 end

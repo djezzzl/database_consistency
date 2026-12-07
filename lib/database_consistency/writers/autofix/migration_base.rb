@@ -7,6 +7,10 @@ module DatabaseConsistency
         include Helpers::Migration
 
         def fix!
+          unless migratable_database?
+            return puts "Skipping migration #{migration_name} because database #{database_name} does not run migrations"
+          end
+
           file_path = migration_path(migration_name)
 
           if Dir[migration_path_pattern(migration_name)].any?
