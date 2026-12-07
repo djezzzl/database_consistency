@@ -71,6 +71,12 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     expect(code).to eq(0)
   end
 
+  it 'skips processors that have no selected checker' do
+    expect_any_instance_of(DatabaseConsistency::Processors::IndexesProcessor).not_to receive(:check)
+
+    audit(only_checkers: %w[ColumnPresenceChecker])
+  end
+
   it 'rejects unknown checker names before running anything' do
     expect(DatabaseConsistency::Processors).not_to receive(:reports)
 

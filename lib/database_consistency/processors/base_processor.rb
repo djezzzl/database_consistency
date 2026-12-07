@@ -26,6 +26,8 @@ module DatabaseConsistency
 
       # @return [Array<Hash>]
       def reports(catch_errors: true)
+        return [] if only_checkers && enabled_checkers.empty?
+
         @reports ||= check
       rescue StandardError => e
         raise e unless catch_errors
