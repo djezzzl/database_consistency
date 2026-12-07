@@ -217,17 +217,18 @@ module DatabaseConsistency
     # SQL keywords that may be followed by a parenthesis without being a call.
     PREDICATE_KEYWORDS = %w[AND OR NOT IN IS LIKE ILIKE BETWEEN].freeze
 
-    # Literal values PostgreSQL resolves to the current time when an index is
-    # created, which would freeze a predicate the validation reevaluates.
-    RELATIVE_TIME_LITERAL = /\b(?:now|today|tomorrow|yesterday)\b/i.freeze
+    # Time literals: relative ones PostgreSQL resolves when an index is created,
+    # and dates or timestamps, which Rails renders from values such as
+    # `1.day.ago`. Either would freeze a cutoff the validation reevaluates.
+    TIME_LITERAL = /\b(?:now|today|tomorrow|yesterday)\b|\A'\d{4}-\d{2}-\d{2}/i.freeze
 
     # Refuses predicates this helper cannot read safely: comments, literal
     # forms other than plain single-quoted strings (backslash escapes,
-    # `E'...'`, `$$...$$`), relative time literals, and function calls or
+    # `E'...'`, `$$...$$`), date and time literals, and function calls or
     # `CURRENT_*`-style values, which may be nondeterministic.
     def unsafe_index_predicate?(sql)
       return true if sql.match?(%r{[\\$]|--|/\*})
-      return true if sql.scan(CONDITION_LITERAL).any? { |literal| literal.match?(RELATIVE_TIME_LITERAL) }
+      return true if sql.scan(CONDITION_LITERAL).any? { |literal| literal.match?(TIME_LITERAL) }
 
       unquoted = sql.gsub(CONDITION_LITERAL, "''")
       unquoted.match?(/[\w&]''|\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i) || function_call?(unquoted)

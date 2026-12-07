@@ -243,6 +243,12 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       end
     end
 
+    context 'with a time computed when the conditions run' do
+      let(:conditions) { -> { where('name > ?', 1.day.ago) } }
+
+      it { is_expected.to be_nil }
+    end
+
     context 'with empty relation values, as hash conditions leave on older Active Record' do
       let(:conditions) { -> { where(name: 'a').tap(&:references!) } }
 

@@ -37,6 +37,8 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
     end
 
     it { expect(writer.skip_reason).to be_nil }
+
+    it { expect(written_migration).not_to include('#') }
   end
 
   context 'when the validation has conditions' do
@@ -47,6 +49,10 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
         /add_index :entities, :account_id, name: :index_entities_account_id_\h{8}, unique: true, where: (.+)\n/
       )
       expect(eval(written_migration[/where: (.+)\n/, 1])).to eq(index_where) # rubocop:disable Security/Eval
+    end
+
+    it 'asks to review the rendered conditions' do
+      expect(written_migration).to include('# Check that the conditions do not depend on time')
     end
 
     it 'names the migration apart from a plain index on the same columns' do

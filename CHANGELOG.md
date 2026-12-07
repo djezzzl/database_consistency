@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-- Make the `MissingUniqueIndexChecker` autofix safe for uniqueness validations with `conditions`: it writes a partial unique index (`where:`) instead of a full one that would reject rows the validation allows, and skips the fix with a reason when the database has no partial indexes (MySQL) or the conditions cannot become an index `WHERE` clause (e.g. `order`, joins, subqueries, function calls, comments, relative time literals, or escaped literals). The checker message shows the expected `WHERE` clause. Autofix also prints the offenses it skips because no automatic fix is available.
+- Make the `MissingUniqueIndexChecker` autofix safe for uniqueness validations with `conditions`: it writes a partial unique index (`where:`) instead of a full one that would reject rows the validation allows, and skips the fix with a reason when the database has no partial indexes (MySQL) or the conditions cannot become an index `WHERE` clause (e.g. `order`, joins, subqueries, function calls, comments, date or time literals (such as a `1.day.ago` cutoff), or escaped literals). Generated partial index migrations carry a note to check that the conditions do not depend on runtime state. The checker message shows the expected `WHERE` clause. Autofix also prints the offenses it skips because no automatic fix is available.
 - Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
 
 ### [3.1.2] - 2026/10/30

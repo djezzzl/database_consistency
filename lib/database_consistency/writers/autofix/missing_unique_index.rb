@@ -7,7 +7,7 @@ module DatabaseConsistency
     module Autofix
       class MissingUniqueIndex < HasOneMissingUniqueIndex # :nodoc:
         def attributes
-          super.merge(where: where_option)
+          super.merge(where: where_option, review_note: review_note)
         end
 
         def skip_reason
@@ -34,6 +34,13 @@ module DatabaseConsistency
 
         def where_option
           report.index_where ? ", where: #{report.index_where.inspect}" : ''
+        end
+
+        def review_note
+          return '' unless report.index_where
+
+          "    # The WHERE clause was rendered from the uniqueness conditions when this migration was generated.\n" \
+            "    # Check that the conditions do not depend on time, the current request, or other runtime state.\n"
         end
 
         def where_digest
