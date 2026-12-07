@@ -163,8 +163,8 @@ module DatabaseConsistency
     end
 
     def limited_coverage_notice(names)
-      "Limited audit: only #{names.join(', ')} ran; all other checkers were skipped. " \
-        'A passing result does not cover them.'
+      "Limited audit: only #{names.join(', ')} selected (checkers disabled in the configuration still do not run); " \
+        'all other checkers were skipped. A passing result does not cover them.'
     end
   end
 end

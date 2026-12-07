@@ -44,7 +44,7 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     code, output = audit(only_checkers: %w[ColumnPresenceChecker])
 
     expect(code).to eq(1)
-    expect(output).to include('Limited audit: only ColumnPresenceChecker ran')
+    expect(output).to include('Limited audit: only ColumnPresenceChecker selected')
     expect(output).to include('ColumnPresenceChecker')
     expect(output).not_to include('MissingUniqueIndexChecker')
     expect(output.index('Limited audit')).to be < output.index('ColumnPresenceChecker fail')
@@ -60,7 +60,7 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     code, output = audit(only_checkers: %w[NullConstraintChecker])
 
     expect(code).to eq(0)
-    expect(output).to include('Limited audit: only NullConstraintChecker ran')
+    expect(output).to include('Limited audit: only NullConstraintChecker selected')
   end
 
   it 'respects checkers disabled in the configuration' do
