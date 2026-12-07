@@ -13,7 +13,11 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
     Dir.mktmpdir('database-consistency-cli') do |directory|
       @directory = directory
       FileUtils.mkdir_p(File.join(directory, 'config'))
-      File.write(File.join(directory, 'config/boot.rb'), "require 'logger'\nputs 'Booting application'\n")
+      File.write(File.join(directory, 'config/boot.rb'), <<~RUBY)
+        require 'logger'
+        require 'active_support/core_ext/class/subclasses'
+        puts 'Booting application'
+      RUBY
       example.run
     end
   end
