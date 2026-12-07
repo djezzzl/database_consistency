@@ -20,4 +20,25 @@ RSpec.describe DatabaseConsistency::Writers::JsonWriter, :sqlite, :mysql, :postg
       }]
     )
   end
+
+  it 'exports malformed finding text as valid UTF-8 while preserving valid characters' do
+    report = DatabaseConsistency::Report.new(
+      checker_name: 'CustomChecker', table_or_model_name: 'widgets', column_or_attribute_name: nil,
+      status: :fail, error_slug: :custom_issue, error_message: "bad \xFF message"
+    )
+    output = StringIO.new
+
+    described_class.write([report], output: output)
+
+    expect(JSON.parse(output.string).fetch('findings').first.fetch('error_message')).to eq("bad \uFFFD message")
+  end
+
+  it 'converts execution-error text from its declared encoding to UTF-8' do
+    output = StringIO.new
+    error = RuntimeError.new("caf\xE9".dup.force_encoding(Encoding::ISO_8859_1))
+
+    described_class.write([], errors: [error], output: output)
+
+    expect(JSON.parse(output.string).fetch('errors').first.fetch('message')).to eq("caf\u00E9")
+  end
 end

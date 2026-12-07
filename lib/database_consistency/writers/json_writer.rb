@@ -12,11 +12,18 @@ module DatabaseConsistency
 
       def self.write(reports, errors: [], output: $stdout)
         findings = reports.map do |report|
-          FIELDS.each_with_object({}) { |field, finding| finding[field] = report.public_send(field) }
+          FIELDS.each_with_object({}) { |field, finding| finding[field] = json_text(report.public_send(field)) }
         end
-        failures = errors.map { |error| { class: error.class.name, message: error.message } }
+        failures = errors.map { |error| { class: error.class.name, message: json_text(error.message) } }
         output.puts(JSON.generate(version: 1, findings: findings, errors: failures))
       end
+
+      def self.json_text(value)
+        return value unless value.is_a?(String) || value.is_a?(Symbol)
+
+        value.to_s.encode(Encoding::UTF_8, invalid: :replace, undef: :replace).scrub
+      end
+      private_class_method :json_text
     end
   end
 end

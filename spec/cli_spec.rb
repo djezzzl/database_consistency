@@ -110,6 +110,16 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
     expect(status.exitstatus).to eq(1)
   end
 
+  it 'reports exceptions containing invalid UTF-8 without breaking the JSON document' do
+    stdout, _stderr, status = run_cli('--format=json', environment: "raise \"bad \\xFF message\"\n")
+
+    expect(JSON.parse(stdout)).to eq(
+      'version' => 1, 'findings' => [],
+      'errors' => [{ 'class' => 'RuntimeError', 'message' => "bad \uFFFD message" }]
+    )
+    expect(status.exitstatus).to eq(1)
+  end
+
   it 'reports a startup syntax error as JSON' do
     stdout, stderr, status = run_cli('--format=json', environment: "class !!!\n")
 

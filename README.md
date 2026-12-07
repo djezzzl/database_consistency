@@ -128,6 +128,8 @@ Each object has exactly the shared report fields: `checker_name`, `table_or_mode
 `column_or_attribute_name`, `status`, `error_slug`, and `error_message`.
 Names, slugs, statuses, and messages retain their checker-provided values (symbols become JSON strings);
 absent values are `null`. Built-in statuses are `ok`, `warning`, and `fail`.
+Text is encoded as UTF-8; invalid or unrepresentable bytes are replaced with the Unicode replacement character
+so malformed application/exception text cannot invalidate the document.
 `error_message` is often `null`: built-in text messages are rendered from `error_slug` and checker-specific
 attributes, which are intentionally not part of this schema. Custom reports need only these six readers;
 extra custom attributes and `to_h` implementations are not serialized.
