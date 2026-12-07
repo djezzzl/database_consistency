@@ -125,7 +125,7 @@ module DatabaseConsistency
     def run(*args, **opts) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
       configuration = Configuration.new(*args)
 
-      only_checkers = validated_only_checkers(opts[:only_checkers], autofix: opts[:autofix])
+      only_checkers = validated_only_checkers(opts[:only_checkers], autofix: opts[:autofix], todo: opts[:todo])
 
       reports = Processors.reports(configuration, only_checkers: only_checkers)
 
@@ -147,8 +147,10 @@ module DatabaseConsistency
 
     private
 
-    def validated_only_checkers(names, autofix:)
+    def validated_only_checkers(names, autofix:, todo:)
       return if names.nil?
+
+      raise ArgumentError, 'only_checkers cannot be combined with todo' if todo && !autofix
 
       raise Errors::UnknownChecker, 'no checkers specified for --only-checkers' if names.empty? && !autofix
 

@@ -75,6 +75,12 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
       .to raise_error(DatabaseConsistency::Errors::UnknownChecker, /Nope/)
   end
 
+  it 'rejects combining with todo generation' do
+    expect(DatabaseConsistency::Writers::TodoWriter).not_to receive(:write)
+
+    expect { audit(only_checkers: %w[ColumnPresenceChecker], todo: true) }.to raise_error(ArgumentError, /todo/)
+  end
+
   it 'rejects an empty selection instead of silently auditing nothing' do
     expect { audit(only_checkers: []) }.to raise_error(DatabaseConsistency::Errors::UnknownChecker, /no checkers/)
   end
