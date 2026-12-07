@@ -96,7 +96,7 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::Helpers::Migration, :sqlit
     context 'when the report has no database model' do
       it 'uses the configured primary migrations path and its versions' do
         expect(helper.migration_path('add_index')).to eq(File.join(primary_dir, '20240101000001_add_index.rb'))
-        expect(helper.migration_path_pattern('add_index')).to eq(File.join(primary_dir, '*_add_index.rb'))
+        expect(helper.migration_path_pattern('add_index')).to eq([File.join(primary_dir, '*_add_index.rb')])
       end
     end
 
@@ -122,7 +122,7 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::Helpers::Migration, :sqlit
       if ActiveRecord::VERSION::MAJOR >= 6
         it 'uses the database migrations path and versions' do
           expect(helper.migration_path('add_index')).to eq(File.join(animals_dir, '20230101000001_add_index.rb'))
-          expect(helper.migration_path_pattern('add_index')).to eq(File.join(animals_dir, '*_add_index.rb'))
+          expect(helper.migration_path_pattern('add_index')).to eq([File.join(animals_dir, '*_add_index.rb')])
         end
 
         context 'with several paths' do
@@ -132,6 +132,26 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::Helpers::Migration, :sqlit
 
           it 'writes to the first path and considers versions from all of them' do
             expect(helper.migration_path('add_index')).to eq(File.join(animals_dir, '20230601000001_add_index.rb'))
+          end
+
+          it 'finds existing migrations in any of them' do
+            expect(Dir[*helper.migration_path_pattern('add_name_to_animals')]).to contain_exactly(
+              File.join(paths.last, '20230601000000_add_name_to_animals.rb')
+            )
+          end
+        end
+      end
+
+      if ActiveRecord::ConnectionAdapters::ConnectionPool.method_defined?(:internal_metadata)
+        context 'when the database model has its own connection' do
+          before { model.establish_connection(adapter: 'sqlite3', database: ':memory:') }
+
+          after { model.remove_connection }
+
+          it 'builds the migration context on that connection pool' do
+            context = helper.migration_context
+            expect(context.schema_migration.instance_variable_get(:@pool)).to equal(model.connection_pool)
+            expect(context.internal_metadata.instance_variable_get(:@pool)).to equal(model.connection_pool)
           end
         end
       end

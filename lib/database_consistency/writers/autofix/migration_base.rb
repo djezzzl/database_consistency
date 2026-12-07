@@ -15,7 +15,7 @@ module DatabaseConsistency
 
           file_path = migration_path(migration_name)
 
-          if Dir[migration_path_pattern(migration_name)].any?
+          if Dir[*migration_path_pattern(migration_name)].any?
             puts "Skipping migration #{migration_name} because it already exists"
           else
             FileUtils.mkdir_p(File.dirname(file_path))
