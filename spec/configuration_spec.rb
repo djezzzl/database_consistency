@@ -159,6 +159,25 @@ RSpec.describe DatabaseConsistency::Configuration, :sqlite, :mysql, :postgresql 
     end
   end
 
+  describe '#autofix_partial_indexes?' do
+    context 'when not configured' do
+      let(:file_path) { 'empty.yml' }
+
+      it { is_expected.not_to be_autofix_partial_indexes }
+
+      it 'is enabled by the command line flag' do
+        configuration.autofix_partial_indexes = true
+        expect(configuration).to be_autofix_partial_indexes
+      end
+    end
+
+    context 'when enabled in the settings' do
+      let(:file_path) { 'autofix_partial_indexes.yml' }
+
+      it { is_expected.to be_autofix_partial_indexes }
+    end
+  end
+
   context 'When secondary database is disabled' do
     let(:file_path) { 'secondary_database_disabled.yml' }
 

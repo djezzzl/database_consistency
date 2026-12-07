@@ -4,7 +4,24 @@ The tool has an auto-correction option supported. You can run it with the follow
 $ bundle exec database_consistency -f
 ```
 
-Offenses that cannot be fixed automatically are listed as skipped, with the reason when there is one. For example, a uniqueness validation with `conditions` gets a partial unique index (`where:`) built from its conditions, but is skipped when the database does not support partial indexes (MySQL) or when the conditions are more than a plain `where` on the model's own table (such as `order`, joins, subqueries, casts, function calls such as `CURRENT_TIMESTAMP`, comments, date or time literals (such as a `1.day.ago` cutoff, which the index would freeze), or literals with backslash or dollar quoting).
+Offenses that cannot be fixed automatically are listed as skipped, with the reason when there is one.
+
+## Uniqueness validations with conditions
+
+A uniqueness validation with `conditions` needs a partial unique index (`where:`), not a full one, which would reject rows the validation allows. Autofix renders the conditions to SQL once, when it generates the migration, so a condition that depends on time or runtime state (such as `Current` attributes) would be frozen in the index. That is why these offenses are skipped by default, with a message naming the opt-in. After checking the conditions are static, opt in with the command line flag:
+
+```bash
+$ bundle exec database_consistency --autofix --autofix-partial-indexes
+```
+
+or in the configuration:
+
+```yaml
+DatabaseConsistencySettings:
+  autofix_partial_indexes: true
+```
+
+Even with the opt-in, the fix is skipped when the database does not support partial indexes (MySQL) or when the conditions are more than a plain `where` on the model's own table (such as `order`, joins, subqueries, casts, function calls such as `CURRENT_TIMESTAMP`, comments, date or time literals such as a `1.day.ago` cutoff, or literals with backslash or dollar quoting). Generated migrations carry a note to review the rendered conditions.
 
 ## Scoping auto-correction to specific checkers
 

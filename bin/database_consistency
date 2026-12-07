@@ -50,6 +50,12 @@ opt_parser = OptionParser.new do |opts|
     options[:only_checkers] = checkers
   end
 
+  opts.on('--autofix-partial-indexes',
+          'When used with --autofix, generates partial unique indexes for uniqueness validations with ' \
+          'conditions (also `autofix_partial_indexes: true` under DatabaseConsistencySettings).') do
+    options[:autofix_partial_indexes] = true
+  end
+
   opts.on('-h', '--help', 'Prints this help.') do
     puts opts
     exit
@@ -60,6 +66,11 @@ opt_parser.parse!
 
 if options[:only_checkers] && !options[:autofix]
   warn '--only-checkers requires --autofix'
+  exit 1
+end
+
+if options[:autofix_partial_indexes] && !options[:autofix]
+  warn '--autofix-partial-indexes requires --autofix'
   exit 1
 end
 

@@ -92,7 +92,7 @@ module DatabaseConsistency
 
       def generator(report)
         klass = SLUG_TO_GENERATOR[report.error_slug]
-        klass&.new(report)
+        klass&.new(report, config: config)
       end
 
       def unique_key(generator)

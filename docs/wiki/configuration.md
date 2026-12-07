@@ -4,6 +4,7 @@ The library supports flexible configuration. The example below should give you a
 DatabaseConsistencySettings:
   color: true # Brings color tags to console output.
   log_level: DEBUG # Sets the log level. DEBUG outputs all checks including those that successfully passed.
+  autofix_partial_indexes: true # Lets autofix generate partial unique indexes for uniqueness validations with conditions (see auto-correction).
 
 # Configures database connections since version 1.7.12.
 DatabaseConsistencyDatabases:

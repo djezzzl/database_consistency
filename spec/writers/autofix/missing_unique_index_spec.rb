@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlite, :mysql, :postgresql do
-  let(:writer) { described_class.new(report) }
+  let(:writer) { described_class.new(report, config: config) }
+  let(:config) { instance_double(DatabaseConsistency::Configuration, autofix_partial_indexes?: true) }
   let(:index_where_error) { nil }
   let(:columns) { %w[account_id] }
   let(:report) do
@@ -51,6 +52,16 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
       expect(eval(written_migration[/where: (.+)\n/, 1])).to eq(index_where) # rubocop:disable Security/Eval
     end
 
+    it { expect(writer.skip_reason).to be_nil }
+
+    context 'without the opt-in' do
+      let(:config) { instance_double(DatabaseConsistency::Configuration, autofix_partial_indexes?: false) }
+
+      it 'names the opt-in as the skip reason' do
+        expect(writer.skip_reason).to include('--autofix-partial-indexes', 'autofix_partial_indexes: true')
+      end
+    end
+
     it 'asks to review the rendered conditions' do
       expect(written_migration).to include('# Check that the conditions do not depend on time')
     end
@@ -75,7 +86,8 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
     it 'still gives the index a distinct name' do
       other = described_class.new(
         double('report', table_name: 'entities', columns: %w[account_identifier_for_external_service_b],
-                         index_where: index_where, index_where_error: nil)
+                         index_where: index_where, index_where_error: nil),
+        config: config
       )
       expect(writer.send(:index_name)).not_to eq(other.send(:index_name))
     end
@@ -85,7 +97,7 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::MissingUniqueIndex, :sqlit
     let(:index_where) { nil }
     let(:index_where_error) { 'the database does not support partial indexes' }
 
-    it 'reports the skip reason' do
+    it 'reports the skip reason, even with the opt-in' do
       expect(writer.skip_reason).to eq('the database does not support partial indexes')
     end
   end

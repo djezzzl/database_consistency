@@ -125,6 +125,7 @@ module DatabaseConsistency
   class << self
     def run(*args, **opts) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
       configuration = Configuration.new(*args)
+      configuration.autofix_partial_indexes = opts[:autofix_partial_indexes]
 
       Writers::AutofixWriter.validate_scope!(opts[:only_checkers]) if opts[:autofix]
 

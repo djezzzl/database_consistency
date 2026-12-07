@@ -10,8 +10,16 @@ module DatabaseConsistency
           super.merge(where: where_option, review_note: review_note)
         end
 
+        OPT_IN_REASON =
+          'partial unique indexes are generated only on request, since the uniqueness conditions are ' \
+          'rendered to SQL once; check they do not depend on time or runtime state, then pass ' \
+          '--autofix-partial-indexes or set `autofix_partial_indexes: true` under DatabaseConsistencySettings'
+
         def skip_reason
-          report.index_where_error
+          return report.index_where_error if report.index_where_error
+          return OPT_IN_REASON if report.index_where && !config&.autofix_partial_indexes?
+
+          nil
         end
 
         private

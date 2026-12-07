@@ -79,6 +79,36 @@ RSpec.describe DatabaseConsistency::Writers::AutofixWriter, :sqlite, :mysql, :po
       end
     end
 
+    context 'when a uniqueness report needs a partial index' do
+      let(:reports) do
+        [
+          double(
+            'report', status: :fail, error_slug: :missing_unique_index, checker_name: 'MissingUniqueIndexChecker',
+                      table_or_model_name: 'Entity', column_or_attribute_name: 'account_id', table_name: 'entities',
+                      columns: %w[account_id], index_where: '"is_default" = TRUE', index_where_error: nil
+          )
+        ]
+      end
+
+      it 'skips it and names the opt-in' do
+        expect_any_instance_of(DatabaseConsistency::Writers::Autofix::MissingUniqueIndex).not_to receive(:fix!)
+        expect { write }.to output(
+          a_string_including(
+            'Skipping autofix for MissingUniqueIndexChecker Entity account_id: ', '--autofix-partial-indexes'
+          )
+        ).to_stdout
+      end
+
+      context 'with the opt-in' do
+        before { config.autofix_partial_indexes = true }
+
+        it 'fixes it' do
+          expect_any_instance_of(DatabaseConsistency::Writers::Autofix::MissingUniqueIndex).to receive(:fix!)
+          write
+        end
+      end
+    end
+
     context 'when there are duplicate generators' do
       let(:report1) { build_report(status: :fail, error_slug: :null_constraint_missing) }
       let(:report2) { build_report(status: :fail, error_slug: :null_constraint_missing) }

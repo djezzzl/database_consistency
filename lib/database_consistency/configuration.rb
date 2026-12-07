@@ -4,7 +4,7 @@ require 'yaml'
 
 module DatabaseConsistency
   # The class to access configuration options
-  class Configuration
+  class Configuration # rubocop:disable Metrics/ClassLength
     DEFAULT_PATH = '.database_consistency.yml'
 
     def initialize(file_paths = DEFAULT_PATH)
@@ -19,6 +19,16 @@ module DatabaseConsistency
       @configuration = extract_configurations(existing_paths)
 
       load_custom_checkers
+    end
+
+    # Set by the `--autofix-partial-indexes` command line flag.
+    attr_writer :autofix_partial_indexes
+
+    # Whether autofix may generate partial unique indexes from uniqueness
+    # `conditions`, which is opt-in since the conditions are rendered to SQL
+    # once, when the migration is generated.
+    def autofix_partial_indexes?
+      @autofix_partial_indexes.nil? ? settings&.dig('autofix_partial_indexes') == true : @autofix_partial_indexes
     end
 
     def debug?
