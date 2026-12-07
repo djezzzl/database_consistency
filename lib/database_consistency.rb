@@ -122,10 +122,9 @@ require 'database_consistency/checkers/index_checkers/redundant_unique_index_che
 # The root module
 module DatabaseConsistency
   class << self
-    def run(*args, **opts) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
+    def run(*args, **opts) # rubocop:disable Metrics/MethodLength
+      only_checkers = prepare_selection(opts)
       configuration = Configuration.new(*args)
-
-      only_checkers = validated_only_checkers(opts[:only_checkers], autofix: opts[:autofix], todo: opts[:todo])
 
       reports = Processors.reports(configuration, only_checkers: only_checkers)
 
@@ -138,7 +137,6 @@ module DatabaseConsistency
 
         0
       else
-        puts limited_coverage_notice(only_checkers) if only_checkers
         Writers::SimpleWriter.write(reports, config: configuration)
 
         reports.any? { |report| report.status == :fail } || !RescueError.empty? ? 1 : 0
@@ -146,6 +144,12 @@ module DatabaseConsistency
     end
 
     private
+
+    def prepare_selection(opts)
+      names = validated_only_checkers(opts[:only_checkers], autofix: opts[:autofix], todo: opts[:todo])
+      puts limited_coverage_notice(names) if names && !opts[:autofix]
+      names
+    end
 
     def validated_only_checkers(names, autofix:, todo:)
       return if names.nil?
