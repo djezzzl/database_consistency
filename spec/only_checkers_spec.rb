@@ -47,7 +47,7 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     expect(output).to include('Limited audit: only ColumnPresenceChecker ran')
     expect(output).to include('ColumnPresenceChecker')
     expect(output).not_to include('MissingUniqueIndexChecker')
-    expect(output).to start_with('Limited audit')
+    expect(output.index('Limited audit')).to be < output.index('ColumnPresenceChecker fail')
   end
 
   it 'does not run unselected checkers' do
@@ -89,6 +89,19 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     expect(DatabaseConsistency::Writers::TodoWriter).not_to receive(:write)
 
     expect { audit(only_checkers: %w[ColumnPresenceChecker], todo: true) }.to raise_error(ArgumentError, /todo/)
+  end
+
+  it 'validates names after configuration has loaded custom checkers' do
+    allow(DatabaseConsistency::Configuration).to receive(:new).and_wrap_original do |original, *args|
+      stub_const('CustomLoadedChecker', Class.new(DatabaseConsistency::Checkers::ColumnChecker) do
+        def report; end
+      end)
+      original.call(*args)
+    end
+
+    code, = audit(only_checkers: %w[CustomLoadedChecker], autofix: true)
+
+    expect(code).to eq(0)
   end
 
   it 'rejects an empty selection instead of silently auditing nothing' do

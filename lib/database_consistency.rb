@@ -123,8 +123,8 @@ require 'database_consistency/checkers/index_checkers/redundant_unique_index_che
 module DatabaseConsistency
   class << self
     def run(*args, **opts) # rubocop:disable Metrics/MethodLength
-      only_checkers = prepare_selection(opts)
       configuration = Configuration.new(*args)
+      only_checkers = prepare_selection(opts)
 
       reports = Processors.reports(configuration, only_checkers: only_checkers)
 
