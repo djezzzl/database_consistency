@@ -7,14 +7,25 @@ module DatabaseConsistency
         private
 
         def template
-          'model should have a unique index in the database'
+          if report.index_where
+            'model should have a partial unique index in the database (WHERE %<index_where>s)'
+          elsif report.index_where_error
+            'model should have a partial unique index in the database matching the uniqueness conditions'
+          else
+            'model should have a unique index in the database'
+          end
+        end
+
+        def attributes
+          { index_where: report.index_where }
         end
 
         def unique_attributes
           {
             table_name: report.table_name,
             columns: report.columns,
-            unique: true
+            unique: true,
+            index_where: report.index_where
           }
         end
       end

@@ -31,5 +31,29 @@ RSpec.describe DatabaseConsistency::Writers::SimpleWriter, :sqlite, :mysql, :pos
         ).to_stdout
       end
     end
+
+    context 'when a missing unique index has conditions' do
+      let(:report) do
+        DatabaseConsistency::Checkers::MissingUniqueIndexChecker::Report.new(
+          checker_name: 'MissingUniqueIndexChecker',
+          table_or_model_name: 'Account',
+          column_or_attribute_name: 'user_id',
+          status: :fail,
+          error_slug: :missing_unique_index,
+          error_message: nil,
+          table_name: 'accounts',
+          columns: %w[user_id],
+          index_where: '"is_default" = TRUE',
+          index_where_error: nil
+        )
+      end
+
+      it 'writes the expected WHERE clause' do
+        expect { write }.to output(
+          'MissingUniqueIndexChecker fail Account user_id model should have a partial unique index ' \
+          "in the database (WHERE \"is_default\" = TRUE)\n"
+        ).to_stdout
+      end
+    end
   end
 end

@@ -178,6 +178,52 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
     end
   end
 
+  describe '#partial_index_where_sql' do
+    subject(:where_sql) { described_class.partial_index_where_sql(klass, conditions) }
+
+    let(:klass) { define_class }
+
+    before do
+      define_database_with_entity do |table|
+        table.integer :account_id
+        table.string :name
+      end
+    end
+
+    context 'with a plain where' do
+      let(:conditions) { -> { where(name: 'a.b').where.not(account_id: nil) } }
+
+      it 'returns the predicate without the table name' do
+        expect(where_sql).to match(/name.? = 'a\.b'/).and(match(/account_id.? IS NOT NULL/))
+        expect(where_sql).not_to include('entities')
+      end
+    end
+
+    context 'with more than a where' do
+      let(:conditions) { -> { where(name: 'a').order(:id) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a subquery' do
+      let(:conditions) { -> { where(account_id: unscoped.select(:account_id)) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a reference to another table' do
+      let(:conditions) { -> { where('accounts.active = 1') } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a proc that needs the record' do
+      let(:conditions) { ->(record) { where(name: record.name) } }
+
+      it { is_expected.to be_nil }
+    end
+  end
+
   describe '#normalize_condition_sql' do
     context 'with string literals that contain metacharacters' do
       it 'does not unwrap parentheses inside a string literal' do

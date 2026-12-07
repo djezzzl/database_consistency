@@ -192,6 +192,31 @@ module DatabaseConsistency
       validator_where.casecmp?(normalized_where)
     end
 
+    # Returns the WHERE SQL of a uniqueness `conditions` proc, ready to be used
+    # as a partial index predicate, or nil when it cannot be used safely: the
+    # proc fails, builds more than a plain `where` (order, joins, ...), or its
+    # predicate reads a subquery or another table.
+    def partial_index_where_sql(model, conditions)
+      relation = model.unscoped.instance_exec(&conditions)
+      return nil unless (relation.values.keys - %i[where bind]).empty?
+
+      prefix = "#{model.unscoped.to_sql} WHERE "
+      sql = relation.to_sql
+      return nil unless sql.start_with?(prefix)
+
+      where_sql = sql.delete_prefix(prefix).gsub("#{model.quoted_table_name}.", '')
+      where_sql unless foreign_reference?(where_sql)
+    rescue StandardError
+      nil
+    end
+
+    # Matches a subquery or a qualified `table.column` reference once string
+    # literals are removed.
+    def foreign_reference?(sql)
+      unquoted = sql.gsub(CONDITION_LITERAL, "''")
+      unquoted.match?(/\bSELECT\b/i) || unquoted.match?(/[A-Za-z_"`\]]\s*\.\s*[A-Za-z_"`\[]/)
+    end
+
     # Prefix used to mask string literals while regex normalization runs, so
     # patterns that strip casts or unwrap parentheses never see the inside of a
     # literal value. Angle brackets are used so the placeholder cannot be mistaken

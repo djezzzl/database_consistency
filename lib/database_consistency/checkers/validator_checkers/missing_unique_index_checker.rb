@@ -7,7 +7,9 @@ module DatabaseConsistency
       Report = ReportBuilder.define(
         DatabaseConsistency::Report,
         :table_name,
-        :columns
+        :columns,
+        :index_where,
+        :index_where_error
       )
 
       def column_or_attribute_name
@@ -31,19 +33,38 @@ module DatabaseConsistency
         if unique_index || primary_key_covers_validation?
           report_template(:ok)
         else
-          report_template(:fail, error_slug: :missing_unique_index)
+          report_template(:fail, error_slug: :missing_unique_index, **partial_index_attributes)
         end
       end
 
-      def report_template(status, error_slug: nil)
+      def report_template(status, error_slug: nil, index_where: nil, index_where_error: nil)
         Report.new(
           status: status,
           error_slug: error_slug,
           error_message: nil,
           table_name: model.table_name,
           columns: sorted_uniqueness_validator_columns,
+          index_where: index_where,
+          index_where_error: index_where_error,
           **report_attributes
         )
+      end
+
+      # A validator with `conditions` needs a partial unique index: a full one
+      # would reject rows the validation allows.
+      def partial_index_attributes
+        conditions = validator.options[:conditions]
+        return {} if conditions.nil?
+        return { index_where_error: 'the database does not support partial indexes' } unless partial_index_supported?
+
+        where_sql = Helper.partial_index_where_sql(model, conditions)
+        return { index_where: where_sql } if where_sql
+
+        { index_where_error: 'the uniqueness conditions cannot be translated into an index WHERE clause' }
+      end
+
+      def partial_index_supported?
+        model.connection_pool.with_connection(&:supports_partial_index?)
       end
 
       def unique_index

@@ -4,6 +4,8 @@ The tool has an auto-correction option supported. You can run it with the follow
 $ bundle exec database_consistency -f
 ```
 
+Offenses that cannot be fixed automatically are listed as skipped, with the reason when there is one. For example, a uniqueness validation with `conditions` gets a partial unique index (`where:`) built from its conditions, but is skipped when the database does not support partial indexes (MySQL) or when the conditions are more than a plain `where` on the model's own table (such as `order`, joins, or subqueries).
+
 ## Scoping auto-correction to specific checkers
 
 Pair `--autofix` with `--only-checkers=LIST` to restrict auto-correction to a comma-separated list of checker class names. Offenses from every other checker are left untouched.
