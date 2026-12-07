@@ -190,6 +190,36 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
     expect(status.exitstatus).to eq(1)
   end
 
+  it 'uses OptionParser abbreviations when reporting argument errors' do
+    [['--format=j', '--unknown'], ['--unknown', '--for=json']].each do |args|
+      stdout, _stderr, status = run_cli(*args)
+
+      expect(JSON.parse(stdout).fetch('errors').first.fetch('class')).to eq('OptionParser::InvalidOption')
+      expect(status.exitstatus).to eq(1)
+    end
+  end
+
+  it 'does not confuse an option value with a format flag during error recovery' do
+    stdout, _stderr, status = run_cli('--config', '--format=json', '--unknown')
+
+    expect(stdout).to eq('')
+    expect(status.exitstatus).to eq(1)
+  end
+
+  it 'preserves a selected JSON format when another option consumes a text-looking value' do
+    stdout, _stderr, status = run_cli('--format=json', '--config', '--format=text', '--unknown')
+
+    expect(JSON.parse(stdout).fetch('errors').first.fetch('class')).to eq('OptionParser::InvalidOption')
+    expect(status.exitstatus).to eq(1)
+  end
+
+  it 'does not print help or hide an earlier argument error during format recovery' do
+    stdout, _stderr, status = run_cli('--unknown', '--help', '--format=json')
+
+    expect(JSON.parse(stdout).fetch('errors').first.fetch('class')).to eq('OptionParser::InvalidOption')
+    expect(status.exitstatus).to eq(1)
+  end
+
   it 'does not treat positional arguments after -- as a JSON format request' do
     stdout, _stderr, status = run_cli('--unknown', '--', '--format=json')
 

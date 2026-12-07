@@ -25,6 +25,7 @@ require 'optparse'
 
 config = [default_config]
 options = {}
+parse_error = nil
 opt_parser = OptionParser.new do |opts|
   opts.banner = <<-DESC
   Usage: database_consistency install - run installation
@@ -55,28 +56,27 @@ opt_parser = OptionParser.new do |opts|
   end
 
   opts.on('-h', '--help', 'Prints this help.') do
+    next if parse_error
+
     puts opts
     exit
   end
 end
 
-format_args = ARGV.take_while { |argument| argument != '--' }
-requested_formats = format_args.each_with_index.map do |argument, index|
-  if argument.start_with?('--format=')
-    argument.split('=', 2).last
-  elsif argument == '--format'
-    format_args[index + 1]
-  end
-end.compact
-
 begin
   opt_parser.parse!
 rescue OptionParser::ParseError => e
-  if requested_formats.last == 'json'
+  # Resolve the format using the same parser, including abbreviations and option-value consumption.
+  parse_error ||= e
+  retry
+end
+
+if parse_error
+  if options[:format] == 'json'
     require_relative '../lib/database_consistency/writers/json_writer'
-    DatabaseConsistency::Writers::JsonWriter.write([], errors: [e])
+    DatabaseConsistency::Writers::JsonWriter.write([], errors: [parse_error])
   end
-  raise
+  raise parse_error
 end
 
 if options[:format] == 'json'
