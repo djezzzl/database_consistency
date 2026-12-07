@@ -3,9 +3,9 @@
 module DatabaseConsistency
   # The module for processors
   module Processors
-    def self.reports(configuration)
+    def self.reports(configuration, only_checkers: nil)
       BaseProcessor.descendants.flat_map do |processor|
-        processor.new(configuration).reports
+        processor.new(configuration, only_checkers: only_checkers).reports
       end
     end
 
@@ -15,11 +15,13 @@ module DatabaseConsistency
         @checkers ||= Set.new
       end
 
-      attr_reader :configuration
+      attr_reader :configuration, :only_checkers
 
       # @param [DatabaseConsistency::Configuration] configuration
-      def initialize(configuration = nil)
+      # @param [Array<String>, nil] only_checkers names of the checkers to run, all when nil
+      def initialize(configuration = nil, only_checkers: nil)
         @configuration = configuration || Configuration.new
+        @only_checkers = only_checkers
       end
 
       # @return [Array<Hash>]
@@ -34,10 +36,16 @@ module DatabaseConsistency
 
       # @return [Array<Class>]
       def enabled_checkers
-        self.class.checkers.select { |checker| checker.enabled?(configuration) }
+        self.class.checkers.select do |checker|
+          checker.enabled?(configuration) && selected?(checker)
+        end
       end
 
       private
+
+      def selected?(checker)
+        only_checkers.nil? || only_checkers.include?(checker.checker_name)
+      end
 
       def check
         raise NotImplementedError

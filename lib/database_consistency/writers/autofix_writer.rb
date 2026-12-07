@@ -5,7 +5,7 @@ module DatabaseConsistency
   module Writers
     # The simplest formatter
     class AutofixWriter < BaseWriter
-      UnknownCheckerError = Class.new(StandardError)
+      UnknownCheckerError = Errors::UnknownChecker
 
       SLUG_TO_GENERATOR = {
         association_missing_index: Autofix::AssociationMissingIndex,
@@ -24,24 +24,7 @@ module DatabaseConsistency
 
       class << self
         def validate_scope!(scope)
-          return if scope.nil?
-
-          known = concrete_checker_names
-          unknown = scope - known
-          return if unknown.empty?
-
-          raise UnknownCheckerError,
-                "unknown checker(s): #{unknown.join(', ')}. Known: #{known.join(', ')}"
-        end
-
-        private
-
-        def concrete_checker_names
-          Checkers::BaseChecker.descendants
-                               .reject { |checker| checker.superclass == Checkers::BaseChecker }
-                               .map(&:checker_name)
-                               .uniq
-                               .sort
+          Checkers::BaseChecker.validate_names!(scope)
         end
       end
 

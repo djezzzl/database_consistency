@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Allow `--only-checkers=LIST` in a normal audit (without `--autofix`) to run only the listed checkers. Unknown names are rejected before anything runs, and a `Limited audit` notice is printed to make the reduced coverage explicit. Without the option every enabled checker still runs, and the exit status is unchanged. `--only-checkers` cannot be combined with `--generate-todo`.
 - Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
 
 ### [3.1.2] - 2026/10/30

@@ -45,8 +45,9 @@ opt_parser = OptionParser.new do |opts|
   end
 
   opts.on('--only-checkers=LIST', Array,
-          'When used with --autofix, restricts the fix to offenses produced by the listed checker ' \
-          'class names (comma-separated, e.g. ColumnPresenceChecker,NullConstraintChecker).') do |checkers|
+          'Runs only the listed checker class names (comma-separated, e.g. ' \
+          'ColumnPresenceChecker,NullConstraintChecker). With --autofix, restricts the fix to their offenses. ' \
+          'Coverage is limited to the listed checkers.') do |checkers|
     options[:only_checkers] = checkers
   end
 
@@ -58,8 +59,8 @@ end
 
 opt_parser.parse!
 
-if options[:only_checkers] && !options[:autofix]
-  warn '--only-checkers requires --autofix'
+if options[:only_checkers] && options[:todo] && !options[:autofix]
+  warn '--only-checkers cannot be combined with --generate-todo'
   exit 1
 end
 
@@ -89,7 +90,7 @@ require 'database_consistency'
 # Process checks
 begin
   code = DatabaseConsistency.run(config, **options)
-rescue DatabaseConsistency::Writers::AutofixWriter::UnknownCheckerError => e
+rescue DatabaseConsistency::Errors::UnknownChecker => e
   warn e.message
   exit 1
 end

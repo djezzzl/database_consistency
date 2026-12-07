@@ -7,5 +7,8 @@ module DatabaseConsistency
 
     # The error class for missing field
     class MissingField < Base; end
+
+    # The error class for unknown checker names
+    class UnknownChecker < Base; end
   end
 end

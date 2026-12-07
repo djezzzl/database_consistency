@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, :postgresql do
+  let(:config) { [] }
+
+  before do
+    allow(DatabaseConsistency::Helper).to receive(:project_klass?).and_return(true)
+    define_database_with_entity do |table|
+      table.string :email
+      table.string :name
+    end
+
+    define_class do |klass|
+      klass.validates :email, presence: true
+      klass.validates :name, uniqueness: true
+    end
+  end
+
+  def audit(**opts)
+    output = StringIO.new
+    code = nil
+    original = $stdout
+    $stdout = output
+    begin
+      code = described_class.run(config, **opts)
+    ensure
+      $stdout = original
+    end
+    [code, output.string]
+  end
+
+  it 'runs every checker by default' do
+    code, output = audit
+
+    expect(code).to eq(1)
+    expect(output).to include('ColumnPresenceChecker', 'MissingUniqueIndexChecker')
+    expect(output).not_to include('Limited audit')
+  end
+
+  it 'reports only the selected checkers and announces limited coverage' do
+    code, output = audit(only_checkers: %w[ColumnPresenceChecker])
+
+    expect(code).to eq(1)
+    expect(output).to include('Limited audit: only ColumnPresenceChecker ran')
+    expect(output).to include('ColumnPresenceChecker')
+    expect(output).not_to include('MissingUniqueIndexChecker')
+  end
+
+  it 'does not run unselected checkers' do
+    expect(DatabaseConsistency::Checkers::MissingUniqueIndexChecker).not_to receive(:new)
+
+    audit(only_checkers: %w[ColumnPresenceChecker])
+  end
+
+  it 'exits successfully when the selected checkers pass, even if others would fail' do
+    code, output = audit(only_checkers: %w[NullConstraintChecker])
+
+    expect(code).to eq(0)
+    expect(output).to include('Limited audit: only NullConstraintChecker ran')
+  end
+
+  it 'respects checkers disabled in the configuration' do
+    allow_any_instance_of(DatabaseConsistency::Configuration).to receive(:enabled?).and_return(true)
+    allow(DatabaseConsistency::Checkers::ColumnPresenceChecker).to receive(:enabled?).and_return(false)
+
+    code, = audit(only_checkers: %w[ColumnPresenceChecker])
+
+    expect(code).to eq(0)
+  end
+
+  it 'rejects unknown checker names before running anything' do
+    expect(DatabaseConsistency::Processors).not_to receive(:reports)
+
+    expect { audit(only_checkers: %w[ColumnPresenceChecker Nope]) }
+      .to raise_error(DatabaseConsistency::Errors::UnknownChecker, /Nope/)
+  end
+
+  it 'rejects an empty selection instead of silently auditing nothing' do
+    expect { audit(only_checkers: []) }.to raise_error(DatabaseConsistency::Errors::UnknownChecker, /no checkers/)
+  end
+end

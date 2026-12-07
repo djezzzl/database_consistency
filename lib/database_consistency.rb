@@ -125,9 +125,9 @@ module DatabaseConsistency
     def run(*args, **opts) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
       configuration = Configuration.new(*args)
 
-      Writers::AutofixWriter.validate_scope!(opts[:only_checkers]) if opts[:autofix]
+      only_checkers = validated_only_checkers(opts[:only_checkers], autofix: opts[:autofix])
 
-      reports = Processors.reports(configuration)
+      reports = Processors.reports(configuration, only_checkers: only_checkers)
 
       if opts[:autofix]
         Writers::AutofixWriter.write(reports, config: configuration, opts: opts[:only_checkers])
@@ -138,10 +138,27 @@ module DatabaseConsistency
 
         0
       else
+        puts limited_coverage_notice(only_checkers) if only_checkers
         Writers::SimpleWriter.write(reports, config: configuration)
 
         reports.any? { |report| report.status == :fail } || !RescueError.empty? ? 1 : 0
       end
+    end
+
+    private
+
+    def validated_only_checkers(names, autofix:)
+      return if names.nil?
+
+      raise Errors::UnknownChecker, 'no checkers specified for --only-checkers' if names.empty? && !autofix
+
+      Checkers::BaseChecker.validate_names!(names)
+      names
+    end
+
+    def limited_coverage_notice(names)
+      "Limited audit: only #{names.join(', ')} ran; all other checkers were skipped. " \
+        'A passing result does not cover them.'
     end
   end
 end
