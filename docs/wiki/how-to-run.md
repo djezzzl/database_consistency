@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
         with:
-          bundler-cache: true
+          bundler-cache: true # add `ruby-version: '3.3'` (your version) unless the repository has a .ruby-version file
       - run: bundle exec rails db:schema:load
       - run: bundle exec database_consistency
 ```
