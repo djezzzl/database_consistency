@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Add opt-in `--format=json` audit output with a versioned envelope, shared checker report fields, and execution errors. Keep stdout parseable by routing startup/configuration diagnostics to stderr, while preserving the default text format and audit exit statuses.
 - Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
 
 ### [3.1.2] - 2026/10/30
