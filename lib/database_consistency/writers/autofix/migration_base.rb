@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'fileutils'
+
 module DatabaseConsistency
   module Writers
     module Autofix
@@ -16,6 +18,7 @@ module DatabaseConsistency
           if Dir[migration_path_pattern(migration_name)].any?
             puts "Skipping migration #{migration_name} because it already exists"
           else
+            FileUtils.mkdir_p(File.dirname(file_path))
             File.write(file_path, migration)
           end
         end

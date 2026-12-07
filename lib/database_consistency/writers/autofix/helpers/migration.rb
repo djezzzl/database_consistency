@@ -46,11 +46,14 @@ module DatabaseConsistency
 
           # Databases that Rails never migrates must not receive migrations in another database's directory.
           def migratable_database?
-            db_config = database_config
-            return true unless db_config
+            return true unless database_model && ActiveRecord::VERSION::MAJOR >= 6
 
-            !(db_config.respond_to?(:replica?) && db_config.replica?) &&
-              !(db_config.respond_to?(:database_tasks?) && !db_config.database_tasks?)
+            db_config = database_config
+            return db_config.database_tasks? if db_config.respond_to?(:database_tasks?)
+            return !db_config.replica? if db_config.respond_to?(:replica?)
+
+            config = Helper.connection_config(database_model)
+            !(config[:replica] || config['replica'])
           end
 
           def database_name

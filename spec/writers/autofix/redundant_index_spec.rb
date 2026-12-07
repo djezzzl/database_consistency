@@ -24,7 +24,13 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::RedundantIndex, :sqlite, :
       )
       allow(Dir).to receive(:[]).with('db/migrate/*_remove_index_users_on_email_index.rb').and_return([])
       allow(File).to receive(:write)
+      allow(FileUtils).to receive(:mkdir_p)
       allow(ActiveRecord::Migration).to receive(:current_version).and_return('4.2')
+    end
+
+    it 'creates the migrations directory when it does not exist yet' do
+      writer.fix!
+      expect(FileUtils).to have_received(:mkdir_p).with('db/migrate')
     end
 
     it 'writes a migration that removes the index' do

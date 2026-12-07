@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-- Write autofix migrations for the database that owns the changed table: Rails 6.0+ per-database `migrations_paths` choose the directory and next version, a custom primary migrations path is honored instead of hardcoded `db/migrate`, equal changes for different databases are no longer deduplicated into one, and replicas or databases with `database_tasks: false` are skipped with a message instead of receiving migrations meant for another database. Older Rails keeps using the global migrations path.
+- Write autofix migrations for the database that owns the changed table: Rails 6.0+ per-database `migrations_paths` choose the directory and next version, a custom primary migrations path is honored instead of hardcoded `db/migrate`, the directory is created when missing, equal changes for different databases are no longer deduplicated into one, and replicas or databases with `database_tasks: false` are skipped with a message instead of receiving migrations meant for another database. Older Rails keeps using the global migrations path.
 - Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
 
 ### [3.1.2] - 2026/10/30

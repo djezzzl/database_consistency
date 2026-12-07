@@ -20,6 +20,6 @@ Names must match the checker class name exactly (e.g. `ColumnPresenceChecker`, n
 
 ## Multiple databases
 
-Each migration is written for the database that owns the table it changes. On Rails 6.0+, it goes to the first `migrations_paths` entry of that database in `config/database.yml` (as `rails generate migration --database` does), and its version follows the migrations already there. Databases without `migrations_paths` use the application's migrations path (`db/migrate` by default). Replicas and databases with `database_tasks: false` are skipped with a message, because Rails does not migrate them.
+Each migration is written for the database that owns the table it changes. On Rails 6.0+, it goes to the first `migrations_paths` entry of that database in `config/database.yml` (as `rails generate migration --database` does), and its version follows the migrations already there. The directory is created when missing. Databases without `migrations_paths` use the application's migrations path (`db/migrate` by default). Replicas and databases with `database_tasks: false` are skipped with a message, because Rails does not migrate them.
 
 Older Rails versions don't support per-database migrations paths, so all migrations go to the application's migrations path.

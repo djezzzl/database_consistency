@@ -145,7 +145,7 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::Helpers::Migration, :sqlit
       end
     end
 
-    if ActiveRecord::Base.respond_to?(:connection_db_config)
+    if ActiveRecord::VERSION::MAJOR >= 6
       describe '#migratable_database?' do
         before { report.database_model = model }
 
@@ -159,7 +159,13 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::Helpers::Migration, :sqlit
           expect(helper.migratable_database?).to be(false)
         end
 
-        if ActiveRecord::DatabaseConfigurations::HashConfig.method_defined?(:database_tasks?)
+        it 'ignores replica configuration when Active Record does not support it' do
+          stub_database_config(model, 'animals_replica', replica: true)
+          stub_const('ActiveRecord::VERSION::MAJOR', 5)
+          expect(helper.migratable_database?).to be(true)
+        end
+
+        if ActiveRecord::VERSION::MAJOR >= 7
           it 'is false for a database without database tasks' do
             stub_database_config(model, 'animals', database_tasks: false)
             expect(helper.migratable_database?).to be(false)
