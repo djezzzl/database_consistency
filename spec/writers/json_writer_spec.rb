@@ -9,6 +9,7 @@ RSpec.describe DatabaseConsistency::Writers::JsonWriter, :sqlite, :mysql, :postg
                         :status, :error_slug, :error_message, :private_data).new(
                           'CustomChecker', 'widgets', nil, :warning, nil, nil, Object.new
                         )
+    report.singleton_class.undef_method(:to_h)
     output = StringIO.new
 
     described_class.write([report], output: output)
