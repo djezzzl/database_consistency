@@ -49,6 +49,7 @@ Besides that, the tool provides:
 - [flexible configuration](docs/wiki/configuration.md)
 - [slow start with TODO files](docs/wiki/generate-todo.md)
 - [support of custom checker](docs/wiki/custom-checker.md)
+- [JSON audit output](docs/wiki/json-output.md)
 
 We support the following databases: `SQLite3`, `PostgreSQL` and `MySQL`.  
 We support [ActiveRecord](https://github.com/rails/rails/tree/master/activerecord) only at the moment.
