@@ -14,10 +14,15 @@ RSpec.describe DatabaseConsistency, '.run', :sqlite, :mysql, :postgresql do
   let(:ghost_name) { "RunGhost#{suffix}" }
   let(:settings) { {} }
 
+  # These variables override the settings in the audit config.
   around do |example|
+    overrides = ENV.to_h.slice('COLOR', 'LOG_LEVEL')
+    overrides.each_key { |key| ENV.delete(key) }
     Dir.mktmpdir('database-consistency-run') do |directory|
       Dir.chdir(directory) { example.run }
     end
+  ensure
+    ENV.update(overrides)
   end
 
   after do

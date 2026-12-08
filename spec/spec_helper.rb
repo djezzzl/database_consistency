@@ -2,6 +2,7 @@
 
 require 'simplecov'
 SimpleCov.start do
+  command_name "RSpec (#{ENV.fetch('DATABASE', 'sqlite')})"
   add_filter '/spec/'
   enable_coverage :branch
 end
