@@ -20,6 +20,7 @@ For detailed information, please read the [wiki](docs/wiki/home.md).
 
 Currently, the tool can:
 - [find missing null constraints](docs/wiki/ColumnPresenceChecker.md)
+- [find missing check constraints for numericality validations](docs/wiki/NumericalityConstraintChecker.md)
 - [find missing length validations](docs/wiki/LengthConstraintChecker.md)
 - [find missing presence validations](docs/wiki/NullConstraintChecker.md)
 - [find missing uniqueness validations](docs/wiki/UniqueIndexChecker.md)
@@ -39,6 +40,7 @@ Currently, the tool can:
 - [find models that have missing tables](docs/wiki/MissingTableChecker.md)
 - [find models with UUID primary keys without specified ordering column](docs/wiki/ImplicitOrderingChecker.md)
 - [find belongs_to associations with foreign keys without dependent/on_delete options](docs/wiki/MissingDependentDestroyChecker.md)
+- [find polymorphic associations with mismatched foreign key and type null constraints](docs/wiki/PolymorphicAssociationNullabilityChecker.md)
 - [find columns used in `find_by` calls that are missing a database index](docs/wiki/MissingIndexFindByChecker.md)
 - [find models pointing to views without a primary_key set](docs/wiki/ViewPrimaryKeyChecker.md)
 
@@ -47,6 +49,7 @@ Besides that, the tool provides:
 - [flexible configuration](docs/wiki/configuration.md)
 - [slow start with TODO files](docs/wiki/generate-todo.md)
 - [support of custom checker](docs/wiki/custom-checker.md)
+- [JSON audit output](docs/wiki/json-output.md)
 
 We support the following databases: `SQLite3`, `PostgreSQL` and `MySQL`.  
 We support [ActiveRecord](https://github.com/rails/rails/tree/master/activerecord) only at the moment.

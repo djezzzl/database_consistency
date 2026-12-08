@@ -16,11 +16,13 @@ module DatabaseConsistency
       #  - association isn't a `HasOne` or `HasMany`
       #  - association has `through` option
       #  - associated class doesn't exist
+      #  - associated class's table doesn't exist
       def preconditions
         %i[
           has_one
           has_many
-        ].include?(association.macro) && association.through_reflection.nil? && association.klass
+        ].include?(association.macro) && association.through_reflection.nil? &&
+          association.klass.table_exists?
       rescue StandardError
         false
       end
@@ -39,7 +41,7 @@ module DatabaseConsistency
       end
 
       def check_unique_has_one
-        if unique_index
+        if unique_index || primary_key_columns.sort == association_keys
           report_template(:ok)
         else
           report_template(:fail, error_slug: :has_one_missing_unique_index)
@@ -47,7 +49,7 @@ module DatabaseConsistency
       end
 
       def check_remaining
-        if index
+        if index || primary_key_columns.first(association_keys.size).sort == association_keys
           report_template(:ok)
         else
           report_template(:fail, error_slug: :association_missing_index)
@@ -65,24 +67,39 @@ module DatabaseConsistency
         )
       end
 
+      def database_model
+        association.klass
+      end
+
       def unique_has_one_association?
         association.scope.nil? && association.macro == :has_one && !association.options[:as].present?
       end
 
       def unique_index
-        @unique_index ||= association.klass.connection.indexes(association.klass.table_name).find do |index|
+        @unique_index ||= association.klass.connection_pool
+                                     .with_connection { |conn| conn.indexes(association.klass.table_name) }
+                                     .find do |index|
           index_keys(index) == association_keys && index.unique
         end
       end
 
       def index
-        @index ||= association.klass.connection.indexes(association.klass.table_name).find do |index|
+        @index ||= association.klass.connection_pool
+                              .with_connection { |conn| conn.indexes(association.klass.table_name) }
+                              .find do |index|
           index_keys(index, limit: association_keys.size) == association_keys
         end
       end
 
+      # The primary key is an implicit unique index, so it covers the association as well.
+      def primary_key_columns
+        @primary_key_columns ||= Array(
+          association.klass.connection_pool.with_connection { |conn| conn.primary_key(association.klass.table_name) }
+        ).map(&:to_s)
+      end
+
       def association_keys
-        @association_keys ||= [association.foreign_key, association.type].compact.map(&:to_s).sort
+        @association_keys ||= [association.foreign_key, association.type].flatten.compact.map(&:to_s).sort
       end
 
       def index_keys(index, limit: nil)
@@ -91,7 +108,7 @@ module DatabaseConsistency
         if limit
           columns.first(limit).sort
         else
-          columns
+          columns.sort
         end
       end
     end

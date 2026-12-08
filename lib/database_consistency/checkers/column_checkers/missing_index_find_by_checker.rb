@@ -25,9 +25,10 @@ module DatabaseConsistency
       # We skip check when:
       #  - Prism is not available (Ruby < 3.3)
       #  - column is the primary key (always indexed)
+      #  - column is a boolean (low-cardinality; single-column indexes are rarely useful)
       #  - column name does not appear in any find_by call across project source files
       def preconditions
-        defined?(Prism) && !primary_key_column? && find_by_used?
+        defined?(Prism) && !primary_key_column? && !boolean_column? && find_by_used?
       end
 
       # Table of possible statuses
@@ -64,13 +65,19 @@ module DatabaseConsistency
       end
 
       def indexed?
-        model.connection.indexes(model.table_name).any? do |index|
+        model.connection_pool.with_connection { |conn| conn.indexes(model.table_name) }.any? do |index|
           Helper.extract_index_columns(index.columns).first == column.name.to_s
         end
       end
 
       def primary_key_column?
-        column.name.to_s == model.primary_key.to_s
+        primary_key = model.connection_pool.with_connection { |conn| conn.primary_key(model.table_name) }
+
+        column.name.to_s == Array(primary_key).first.to_s
+      end
+
+      def boolean_column?
+        column.type == :boolean
       end
 
       if defined?(Prism)

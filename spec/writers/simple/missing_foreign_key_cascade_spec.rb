@@ -1,31 +1,45 @@
 # frozen_string_literal: true
 
 RSpec.describe DatabaseConsistency::Writers::Simple::MissingForeignKeyCascade, :sqlite, :mysql, :postgresql do
-  let(:config) { DatabaseConsistency::Configuration.new }
-  let(:report) do
-    double('report',
-           checker_name: 'TestChecker',
-           status: :fail,
-           table_or_model_name: 'posts',
-           column_or_attribute_name: 'user_id',
-           error_message: nil,
-           cascade_option: 'delete',
-           foreign_table: 'posts',
-           foreign_key: 'user_id',
-           primary_table: 'users',
-           primary_key: 'id')
-  end
   subject(:writer) { described_class.new(report, config: config) }
 
-  it 'includes cascade_option in message' do
-    expect(writer.msg).to include('delete')
-  end
-
-  it 'returns unique_attributes with cascade_option and foreign/primary table info' do
-    expect(writer.unique_key).to include(
-      cascade_option: 'delete',
+  let!(:config) { DatabaseConsistency::Configuration.new }
+  let(:report) do
+    DatabaseConsistency::Checkers::ForeignKeyCascadeChecker::Report.new(
+      checker_name: 'ForeignKeyCascadeChecker',
+      table_or_model_name: 'User',
+      column_or_attribute_name: 'posts',
+      status: :fail,
+      error_slug: :missing_foreign_key_cascade,
+      error_message: nil,
+      cascade_option: cascade_option,
+      primary_table: 'users',
       foreign_table: 'posts',
+      primary_key: 'id',
       foreign_key: 'user_id'
     )
+  end
+
+  describe '#msg' do
+    context 'when a single on_delete option is required' do
+      let(:cascade_option) { [:nullify] }
+
+      it 'names the option' do
+        expect(writer.msg).to eq(
+          'ForeignKeyCascadeChecker fail User posts should have a foreign key with on_delete: :nullify in the database'
+        )
+      end
+    end
+
+    context 'when the foreign key may also have no on_delete option' do
+      let(:cascade_option) { [nil, :restrict] }
+
+      it 'names both alternatives' do
+        expect(writer.msg).to eq(
+          'ForeignKeyCascadeChecker fail User posts should have a foreign key with on_delete: :restrict ' \
+          'or without on_delete in the database'
+        )
+      end
+    end
   end
 end

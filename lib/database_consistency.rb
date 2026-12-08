@@ -4,6 +4,8 @@ require 'active_record'
 
 require 'database_consistency/version'
 require 'database_consistency/helper'
+require 'database_consistency/helper/parentheses'
+require 'database_consistency/helper/and_clauses'
 require 'database_consistency/files_helper'
 require 'database_consistency/prism_helper'
 require 'database_consistency/configuration'
@@ -36,6 +38,7 @@ require 'database_consistency/writers/simple/missing_uniqueness_validation'
 require 'database_consistency/writers/simple/null_constraint_misses_validator'
 require 'database_consistency/writers/simple/null_constraint_missing'
 require 'database_consistency/writers/simple/possible_null'
+require 'database_consistency/writers/simple/numericality_check_constraint_missing'
 require 'database_consistency/writers/simple/small_primary_key'
 require 'database_consistency/writers/simple/inconsistent_enum_type'
 require 'database_consistency/writers/simple/enum_values_inconsistent_with_ar_enum'
@@ -46,10 +49,12 @@ require 'database_consistency/writers/simple/missing_association_class'
 require 'database_consistency/writers/simple/missing_table'
 require 'database_consistency/writers/simple/implicit_order_column_missing'
 require 'database_consistency/writers/simple/missing_dependent_destroy'
+require 'database_consistency/writers/simple/polymorphic_association_nullability_mismatch'
 require 'database_consistency/writers/simple/missing_index_find_by'
 require 'database_consistency/writers/simple/view_missing_primary_key'
 require 'database_consistency/writers/simple/view_primary_key_column_missing'
 require 'database_consistency/writers/simple_writer'
+require 'database_consistency/writers/json_writer'
 
 require 'database_consistency/writers/autofix/helpers/migration'
 require 'database_consistency/writers/autofix/base'
@@ -91,6 +96,7 @@ require 'database_consistency/checkers/association_checkers/foreign_key_type_che
 require 'database_consistency/checkers/association_checkers/foreign_key_cascade_checker'
 require 'database_consistency/checkers/association_checkers/missing_association_class_checker'
 require 'database_consistency/checkers/association_checkers/missing_dependent_destroy_checker'
+require 'database_consistency/checkers/association_checkers/polymorphic_association_nullability_checker'
 
 require 'database_consistency/checkers/column_checkers/column_checker'
 require 'database_consistency/checkers/column_checkers/null_constraint_checker'
@@ -107,6 +113,7 @@ require 'database_consistency/checkers/validator_checkers/case_sensitive_unique_
 
 require 'database_consistency/checkers/validators_fraction_checkers/validators_fraction_checker'
 require 'database_consistency/checkers/validators_fraction_checkers/column_presence_checker'
+require 'database_consistency/checkers/validators_fraction_checkers/numericality_constraint_checker'
 
 require 'database_consistency/checkers/index_checkers/index_checker'
 require 'database_consistency/checkers/index_checkers/unique_index_checker'
@@ -116,12 +123,15 @@ require 'database_consistency/checkers/index_checkers/redundant_unique_index_che
 # The root module
 module DatabaseConsistency
   class << self
-    def run(*args, **opts) # rubocop:disable Metrics/MethodLength
+    def run(*args, **opts) # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
       configuration = Configuration.new(*args)
+
+      Writers::AutofixWriter.validate_scope!(opts[:only_checkers]) if opts[:autofix]
+
       reports = Processors.reports(configuration)
 
       if opts[:autofix]
-        Writers::AutofixWriter.write(reports, config: configuration)
+        Writers::AutofixWriter.write(reports, config: configuration, opts: opts[:only_checkers])
 
         0
       elsif opts[:todo]
@@ -129,9 +139,19 @@ module DatabaseConsistency
 
         0
       else
-        Writers::SimpleWriter.write(reports, config: configuration)
+        write_audit(reports, configuration, opts)
 
         reports.any? { |report| report.status == :fail } || !RescueError.empty? ? 1 : 0
+      end
+    end
+
+    private
+
+    def write_audit(reports, configuration, opts)
+      if opts[:format] == 'json'
+        Writers::JsonWriter.write(reports, errors: RescueError.errors, output: opts.fetch(:output, $stdout))
+      else
+        Writers::SimpleWriter.write(reports, config: configuration)
       end
     end
   end

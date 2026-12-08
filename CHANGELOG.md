@@ -2,6 +2,86 @@
 
 ### Unreleased
 
+- Document the first-run journey (setup, audit, TODO baseline, GitHub Actions) and verify the TODO baseline workflow in the integration tests.
+- Add opt-in `--format=json` audit output with a versioned envelope, shared checker report fields, and execution errors. Keep stdout parseable by routing startup/configuration diagnostics to stderr, while preserving the default text format and audit exit statuses.
+- Write autofix migrations for the database that owns the changed table: Rails 6.0+ per-database `migrations_paths` choose the directory, next version and duplicate check (with that database's connection pool), a custom primary migrations path is honored instead of hardcoded `db/migrate`, the directory is created when missing, equal changes for different databases are no longer deduplicated into one, and replicas or databases with `database_tasks: false` are skipped with a message instead of receiving migrations meant for another database. Older Rails keeps using the global migrations path.
+- Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
+
+### [3.1.2] - 2026/10/30
+
+- Treat the `postgis` adapter as PostgreSQL, so the PostgreSQL-only checkers (`ImplicitOrderingChecker`, `EnumValueChecker`, `CaseSensitiveUniqueValidationChecker`) run for PostGIS databases.
+
+### [3.1.1] - 2026/10/22
+
+- Skip `MissingIndexChecker` for associations whose associated model has no table, instead of reporting a missing index. `MissingTableChecker` reports the missing table. Thanks [Manuel Meurer](https://github.com/manuelmeurer) for fixing it!
+- Fix the `ForeignKeyCascadeChecker` message, which printed the list of accepted options as a symbol (`on_delete: :[:nullify]`) and named neither alternative for `restrict_with_exception`/`restrict_with_error`. Thanks [Manuel Meurer](https://github.com/manuelmeurer) for fixing it!
+- Fix the `ForeignKeyTypeChecker` message: `inconsistent_types` was looked up as `InconsistentType` (`classify` singularizes), so failures printed without a message. Thanks [Manuel Meurer](https://github.com/manuelmeurer) for fixing it!
+- Count the primary key as an index in `MissingIndexChecker`: a primary key covers the association's foreign key when it is the foreign key (`has_one` and `has_many`) or when the foreign key is the leading column of a composite primary key (`has_many`). Thanks [Manuel Meurer](https://github.com/manuelmeurer) for fixing it!
+- Resolve symlinks in the bundle path (`Bundler.bundle_path.realpath`) when finding project models, so gem models are no longer treated as project models when the bundle path is symlinked (e.g. git worktrees). Thanks [Paul Sadauskas](https://github.com/paul) for fixing it!
+
+### [3.1.0] - 2026/10/20
+
+- Use scoped connections (`connection_pool.with_connection`) instead of permanent connection checkouts, so the tool works with `ActiveRecord.permanent_connection_checkout` set to `:deprecated` or `:disallowed`. Thanks [seahal](https://github.com/seahal) for contributing this!
+
+### [3.0.16] - 2026/10/14
+
+- Fix autofix migration versions when one run writes many migrations: add one second to the last version instead of one, so versions stay valid timestamps (no `...60` seconds). Thanks [Garrett Blehm](https://github.com/garrettblehm) for contributing this!
+- Fix `InconsistentTypes` autofix for array types, types with spaces (e.g. `character varying`), and composite foreign keys, which wrote a migration file name that Rails refuses and stopped the autofix run. Thanks [Garrett Blehm](https://github.com/garrettblehm) for contributing this!
+
+### [3.0.15] - 2026/10/08
+
+- Fix `MissingUniqueIndexChecker` and `UniqueIndexChecker` comparing partial-index `WHERE` clauses that use `BETWEEN` or an inclusive range `qty: 1..10`, a parenthesized group, `NOT (...)`, or `AND` beside `OR`. Thanks [Jamie McCarthy](https://github.com/jamiemccarthy) for contributing this!
+- Fix spec isolation on ActiveRecord `main`, which now reuses one connection pool across `establish_connection` calls with the same config: clear the cache as needed. Thanks [Jamie McCarthy](https://github.com/jamiemccarthy) for contributing this!
+
+### [3.0.14] - 2026/09/30
+
+- Fix `MissingUniqueIndexChecker` and `UniqueIndexChecker` false positives for partial indexes whose `WHERE` clause uses a bare boolean column, a function call, or operators and commas written without spaces. Thanks [Jamie McCarthy](https://github.com/jamiemccarthy) for contributing this!
+
+### [3.0.13] - 2026/09/22
+
+- Fix `MissingUniqueIndexChecker` and `UniqueIndexChecker` false positives for partial indexes whose `WHERE` clause PostgreSQL stores differently from the validator's `conditions:` SQL. Thanks [Jamie McCarthy](https://github.com/jamiemccarthy) for contributing this in [#318](https://github.com/djezzzl/database_consistency/pull/318)!
+
+### [3.0.12] - 2026/09/15
+
+- Mask string literals during predicate normalization to prevent false positives from SQL-like characters inside literal values. Thanks [Jamie McCarthy](https://github.com/jamiemccarthy) for contributing this in [#317](https://github.com/djezzzl/database_consistency/pull/317)!
+
+### [3.0.11] - 2026/08/24
+
+- Fix `MissingIndexFindByChecker` false positives for lookups by the leading column of a composite primary key. Thanks [Eito Katagiri](https://github.com/eito-katagiri-LITALICO) for reporting and fixing this!
+
+### [3.0.10] - 2026/08/19
+
+- Extend the CI test matrix to Ruby 2.6-4.0 against ActiveRecord 4.2-8.1, keeping every existing combination and adding ActiveRecord 7.2/8.0/8.1 on Ruby 3.3/3.4/4.0.
+- Allow a broad `rubocop` range in the gemspec and pin a compatible version per gemfile, so linting resolves across Ruby 2.6-4.0.
+- Fix `NumericalityConstraintChecker` false positives for columns named after SQL keywords (e.g. `limit`, `order`), whose quoted identifiers in the `CHECK` expression were filtered out as keywords. Thanks [yenshirak](https://github.com/yenshirak) for reporting this in [#313](https://github.com/djezzzl/database_consistency/issues/313)!
+
+### [3.0.9] - 2026/08/05
+
+- Fix `NumericalityConstraintChecker` to skip `numericality` validators without a range option (e.g. bare `numericality: true`), since no `CHECK` constraint can express them.
+
+### [3.0.8] - 2026/07/28
+
+- Fix `NumericalityConstraintChecker` false positives for attributes that have validators but no `numericality` validator. Thanks [panteo](https://github.com/panteo) for reporting this in [#309](https://github.com/djezzzl/database_consistency/issues/309)!
+
+### [3.0.7] - 2026/07/26
+
+- Add `NumericalityConstraintChecker` to detect `numericality` validators without matching DB `CHECK` constraints. Thanks [Chedli Bourguiba](https://github.com/chaadow) for reporting this in [#181](https://github.com/djezzzl/database_consistency/issues/181)!
+
+### [3.0.6] - 2026/07/19
+
+- Add `PolymorphicAssociationNullabilityChecker` to detect polymorphic associations whose foreign key and type columns have mismatched null constraints. Thanks [JSap0914](https://github.com/JSap0914) for implementing this!
+- Improved `MissingIndexChecker` and `MissingUniqueIndexChecker` with proper combination of `allow_nil/allow_blank` and `conditions`. Thanks [Alfonso Uceda](https://github.com/AlfonsoUceda) for fixing this!
+
+### [3.0.5] - 2026/05/23
+
+- Improve `MissingIndexFindByChecker` to skip boolean columns, which are low-cardinality and rarely benefit from single-column indexes. Thanks [Rachael Ghorbani](https://github.com/rachaelghorbani) for reporting this!
+
+### [3.0.4] - 2026/04/24
+
+- Add `--only-checkers=LIST` to scope `--autofix` to offenses produced by specific checker class names (comma-separated, e.g. `--only-checkers=ColumnPresenceChecker,NullConstraintChecker`). Unknown names are rejected before any checks run. Thanks to [Fabien Dobat](https://github.com/fabdbt)! 
+
+### [3.0.3] - 2026/04/19
+
 - Special thanks to [Chedli Bourguiba](https://github.com/chaadow) for improving conditional index matching in [#298](https://github.com/djezzzl/database_consistency/pull/298)!
 
 ### [3.0.2] - 2026/03/21

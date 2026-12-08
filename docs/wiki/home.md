@@ -5,6 +5,7 @@ DatabaseConsistency is a tool to find inconsistencies and inefficiencies between
 - [Installation](installation.md)
 - [How to run?](how-to-run.md)
   - [Non Rails projects](non-rails-projects.md)
+  - [JSON audit output](json-output.md)
 - [Configuration](configuration.md)
   - [Generate TODO](generate-todo.md)
   - [Multiple configuration](multiple-configuration.md)
@@ -16,6 +17,7 @@ DatabaseConsistency is a tool to find inconsistencies and inefficiencies between
 - [Implementing Custom Checker](custom-checker.md)
 - Checkers
   - [ColumnPresenceChecker](ColumnPresenceChecker.md)
+  - [NumericalityConstraintChecker](NumericalityConstraintChecker.md)
   - [LengthConstraintChecker](LengthConstraintChecker.md)
   - [NullConstraintChecker](NullConstraintChecker.md)
   - [UniqueIndexChecker](UniqueIndexChecker.md)
@@ -35,6 +37,7 @@ DatabaseConsistency is a tool to find inconsistencies and inefficiencies between
   - [MissingTableChecker](MissingTableChecker.md)
   - [ImplicitOrderingChecker](ImplicitOrderingChecker.md)
   - [MissingDependentDestroyChecker](MissingDependentDestroyChecker.md)
+  - [PolymorphicAssociationNullabilityChecker](PolymorphicAssociationNullabilityChecker.md)
   - [MissingIndexFindByChecker](MissingIndexFindByChecker.md)
   - [ViewPrimaryKeyChecker](ViewPrimaryKeyChecker.md)
 - [FAQ](faq.md)

@@ -1,13 +1,9 @@
 # frozen_string_literal: true
 
-begin
-  require 'simplecov'
-  SimpleCov.start do
-    add_filter '/spec/'
-    enable_coverage :branch
-  end
-rescue LoadError
-  # simplecov not available; skip coverage reporting
+require 'simplecov'
+SimpleCov.start do
+  add_filter '/spec/'
+  enable_coverage :branch
 end
 
 require 'bundler/setup'
