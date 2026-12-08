@@ -20,6 +20,24 @@ module DatabaseConsistency
         processor.checkers << subclass
       end
 
+      # @return [Array<String>] names of every concrete checker
+      def self.concrete_names
+        descendants.reject { |checker| checker.superclass == BaseChecker }.map(&:checker_name).uniq.sort
+      end
+
+      # @param [Array<String>, nil] names
+      #
+      # @raise [DatabaseConsistency::Errors::UnknownChecker]
+      def self.validate_names!(names)
+        return if names.nil?
+
+        known = concrete_names
+        unknown = names - known
+        return if unknown.empty?
+
+        raise Errors::UnknownChecker, "unknown checker(s): #{unknown.join(', ')}. Known: #{known.join(', ')}"
+      end
+
       # @return [String]
       def self.checker_name
         @checker_name ||= name.demodulize

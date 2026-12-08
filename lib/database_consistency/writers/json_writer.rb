@@ -10,12 +10,14 @@ module DatabaseConsistency
         checker_name table_or_model_name column_or_attribute_name status error_slug error_message
       ].freeze
 
-      def self.write(reports, errors: [], output: $stdout)
+      def self.write(reports, errors: [], output: $stdout, coverage: nil)
         findings = reports.map do |report|
           FIELDS.each_with_object({}) { |field, finding| finding[field] = json_text(report.public_send(field)) }
         end
         failures = errors.map { |error| { class: error.class.name, message: json_text(error.message) } }
-        output.puts(JSON.generate(version: 1, findings: findings, errors: failures))
+        document = { version: 1, findings: findings, errors: failures }
+        document[:coverage] = coverage if coverage
+        output.puts(JSON.generate(document))
       end
 
       def self.json_text(value)

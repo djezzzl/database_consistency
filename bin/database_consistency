@@ -100,9 +100,8 @@ begin
     raise ArgumentError, '--format=json is only supported for audits, not --autofix or --generate-todo'
   end
 
-  if options[:only_checkers] && !options[:autofix]
-    warn '--only-checkers requires --autofix'
-    exit 1
+  if options[:only_checkers] && options[:todo] && !options[:autofix]
+    raise ArgumentError, '--only-checkers cannot be combined with --generate-todo'
   end
 
   base_dir = File.join(Dir.pwd, ARGV.first.to_s)
@@ -131,7 +130,9 @@ begin
   # Process checks
   begin
     code = DatabaseConsistency.run(config, **options)
-  rescue DatabaseConsistency::Writers::AutofixWriter::UnknownCheckerError => e
+  rescue DatabaseConsistency::Errors::UnknownChecker => e
+    raise if options[:format] == 'json'
+
     warn e.message
     exit 1
   end

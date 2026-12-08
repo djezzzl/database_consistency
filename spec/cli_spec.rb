@@ -52,6 +52,32 @@ RSpec.describe 'database_consistency CLI', :sqlite, :mysql, :postgresql do
     expect(status.exitstatus).to eq(0)
   end
 
+  it 'keeps JSON stdout parseable with --only-checkers and reports the limited coverage' do
+    stdout, stderr, status = run_cli('--format=json', '--only-checkers=ColumnPresenceChecker')
+
+    expect(JSON.parse(stdout)).to eq('version' => 1, 'findings' => [], 'errors' => [],
+                                     'coverage' => { 'only_checkers' => ['ColumnPresenceChecker'] })
+    expect(stderr).to include('Limited audit: only ColumnPresenceChecker selected')
+    expect(status.exitstatus).to eq(0)
+  end
+
+  it 'reports unknown --only-checkers names as a JSON error' do
+    stdout, _stderr, status = run_cli('--format=json', '--only-checkers=Nope')
+
+    expect(JSON.parse(stdout).fetch('errors').first.fetch('message')).to include('Nope')
+    expect(status.exitstatus).to eq(1)
+  end
+
+  it 'prints the limited audit notice in text mode and rejects unknown names' do
+    stdout, _stderr, status = run_cli('--only-checkers=ColumnPresenceChecker')
+    expect(stdout).to include('Limited audit: only ColumnPresenceChecker selected')
+    expect(status.exitstatus).to eq(0)
+
+    _stdout, stderr, status = run_cli('--only-checkers=Nope')
+    expect(stderr).to include('unknown checker(s): Nope')
+    expect(status.exitstatus).to eq(1)
+  end
+
   it 'exports real custom report data and preserves the failing exit status' do
     stdout, stderr, status = run_cli('--format', 'json', environment: custom_processor('fail'))
 

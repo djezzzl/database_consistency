@@ -27,3 +27,6 @@
 
 *.lock
 Gemfile.local
+
+# Generated TODO output
+/database_consistency_*.txt
