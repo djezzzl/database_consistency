@@ -5,7 +5,8 @@ module DatabaseConsistency
   module Processors
     def self.reports(configuration, only_checkers: nil)
       reports = BaseProcessor.descendants.flat_map do |processor|
-        processor.new(configuration, only_checkers: only_checkers).reports
+        options = only_checkers ? { only_checkers: only_checkers } : {}
+        processor.new(configuration, **options).reports
       end
       return reports unless only_checkers
 

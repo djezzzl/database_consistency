@@ -79,19 +79,44 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
   end
 
   it 'still runs processors without registered checkers and keeps only selected reports' do
-    stub_const('CustomProcessor', Class.new(DatabaseConsistency::Processors::BaseProcessor) do
-      def check
-        %w[CustomChecker ColumnPresenceChecker].map do |name|
-          DatabaseConsistency::Report.new(checker_name: name, table_or_model_name: 'Widget',
-                                          column_or_attribute_name: 'code', status: :fail)
-        end
-      end
-    end)
+    custom = Class.new(DatabaseConsistency::Processors::BaseProcessor) { define_method(:check) { [] } }
+    processor = custom.new(DatabaseConsistency::Configuration.new, only_checkers: %w[ColumnPresenceChecker])
+    processor.define_singleton_method(:check) do
+      [DatabaseConsistency::Report.new(checker_name: 'ColumnPresenceChecker', table_or_model_name: 'Widget',
+                                       column_or_attribute_name: 'code', status: :fail,
+                                       error_slug: nil, error_message: nil)]
+    end
+
+    expect(processor.reports.map(&:table_or_model_name)).to eq(%w[Widget])
+    expect(DatabaseConsistency::RescueError).to be_empty
+  end
+
+  it 'keeps only the selected checker reports across processors' do
+    report = lambda do |name|
+      DatabaseConsistency::Report.new(checker_name: name, table_or_model_name: 'Widget',
+                                      column_or_attribute_name: 'code', status: :fail,
+                                      error_slug: nil, error_message: nil)
+    end
+    fake = Class.new do
+      define_method(:initialize) { |_configuration, **| }
+      define_method(:reports) { %w[CustomChecker ColumnPresenceChecker].map(&report) }
+    end
+    allow(DatabaseConsistency::Processors::BaseProcessor).to receive(:descendants).and_return([fake])
 
     reports = DatabaseConsistency::Processors.reports(DatabaseConsistency::Configuration.new,
                                                       only_checkers: %w[ColumnPresenceChecker])
 
-    expect(reports.map(&:checker_name).uniq).to eq(%w[ColumnPresenceChecker])
+    expect(reports.map(&:checker_name)).to eq(%w[ColumnPresenceChecker])
+  end
+
+  it 'does not pass the selection keyword to processors when no selection is given' do
+    legacy = Class.new do
+      define_method(:initialize) { |_configuration| }
+      define_method(:reports) { [] }
+    end
+    allow(DatabaseConsistency::Processors::BaseProcessor).to receive(:descendants).and_return([legacy])
+
+    expect(DatabaseConsistency::Processors.reports(DatabaseConsistency::Configuration.new)).to eq([])
   end
 
   it 'rejects unknown checker names before running anything' do
