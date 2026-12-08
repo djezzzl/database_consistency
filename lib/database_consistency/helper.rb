@@ -237,7 +237,8 @@ module DatabaseConsistency
     def bound_value?(value)
       return true if value.is_a?(Arel::Nodes::BindParam) || value.is_a?(Arel::Nodes::Casted)
 
-      !value.is_a?(Arel::Nodes::Node) && !value.is_a?(Arel::Attributes::Attribute)
+      # Raw SQL (`Arel.sql`) is a String rather than a node.
+      [Arel::Nodes::Node, Arel::Attributes::Attribute, String].none? { |klass| value.is_a?(klass) }
     end
 
     # Unquoted session-dependent values, which index predicates cannot use.
@@ -247,9 +248,10 @@ module DatabaseConsistency
     PREDICATE_KEYWORDS = %w[AND OR NOT IN IS LIKE ILIKE BETWEEN].freeze
 
     # Time literals: relative ones PostgreSQL resolves when an index is created,
-    # and dates or timestamps, which Rails renders from values such as
-    # `1.day.ago`. Either would freeze a cutoff the validation reevaluates.
-    TIME_LITERAL = /\b(?:now|today|tomorrow|yesterday)\b|\A'\d{4}-\d{2}-\d{2}/i.freeze
+    # and dates, timestamps or times of day, which Rails renders from values
+    # such as `1.day.ago` or `Time.current`. Either would freeze a cutoff the
+    # validation reevaluates.
+    TIME_LITERAL = /\b(?:now|today|tomorrow|yesterday)\b|\A'(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/i.freeze
 
     # Refuses predicates this helper cannot read safely: comments, literal
     # forms other than plain single-quoted strings (backslash escapes,

@@ -187,6 +187,7 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       define_database_with_entity do |table|
         table.integer :account_id
         table.string :name
+        table.time :expires_at
       end
     end
 
@@ -228,6 +229,7 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       %q(name = E'it\\'s "entities".draft'),
       "name = 'a\\b'",
       'name = CURRENT_TIMESTAMP',
+      "name > '12:34:56'",
       'name = SESSION_USER',
       'name = user',
       'account_id IN (TABLE accounts)',
@@ -249,6 +251,12 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
 
     context 'with a time computed when the conditions run' do
       let(:conditions) { -> { where('name > ?', 1.day.ago) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a time of day computed when the conditions run' do
+      let(:conditions) { -> { where(expires_at: Time.current..(Time.current + 60)) } }
 
       it { is_expected.to be_nil }
     end
@@ -320,6 +328,7 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       'a range' => -> { where(account_id: 1..3) },
       'a negation' => -> { where.not(deleted_at: nil) },
       'a column comparison' => -> { where(arel_table[:name].eq(arel_table[:name])) },
+      'a raw SQL value' => -> { where(arel_table[:account_id].eq(Arel.sql('account_id + 1'))) },
       'a proc that fails' => -> { raise 'boom' }
     }.each do |description, hard|
       context "with #{description}" do
