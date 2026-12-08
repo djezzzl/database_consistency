@@ -16,7 +16,7 @@ Run the installer to generate the default configuration to exclude false positiv
 $ bundle exec database_consistency install
 ```
 
-You can also generate a TODO file that will ignore existing issues in your project:
+Then follow the [first run guide](how-to-run.md#first-run). To ignore existing issues in your project, generate a [TODO file](generate-todo.md):
 
 ```bash
 $ bundle exec database_consistency -g
