@@ -157,7 +157,7 @@ module DatabaseConsistency
       where_part = sql.split(/\bWHERE\b/i, 2).last
       return nil unless where_part
 
-      normalize_condition_sql(where_part.gsub("#{model.quoted_table_name}.", ''))
+      normalize_condition_sql(strip_table_qualifier(where_part, model.quoted_table_name))
     rescue StandardError
       nil
     end
@@ -190,6 +190,124 @@ module DatabaseConsistency
 
       normalized_where = normalize_condition_sql(index_where)
       validator_where.casecmp?(normalized_where)
+    end
+
+    # Returns the WHERE SQL of a uniqueness `conditions` proc, ready to be used
+    # as a partial index predicate, or nil when it cannot be used safely: the
+    # proc fails, builds more than a plain `where` (order, joins, ...), or its
+    # predicate reads a subquery or another table, or uses SQL this helper
+    # cannot read safely. Procs taking the record are refused, since their
+    # predicate can vary per record.
+    def partial_index_where_sql(model, conditions)
+      return nil unless conditions.arity.zero?
+
+      relation = model.unscoped.instance_exec(&conditions)
+      return nil unless plain_where_relation?(relation)
+
+      prefix = "#{model.unscoped.to_sql} WHERE "
+      sql = relation.to_sql
+      return nil unless sql.start_with?(prefix)
+
+      where_sql = strip_table_qualifier(sql.delete_prefix(prefix), model.quoted_table_name)
+      where_sql unless foreign_reference?(where_sql) || unsafe_index_predicate?(where_sql)
+    rescue StandardError
+      nil
+    end
+
+    # Whether uniqueness `conditions` map directly onto the index predicate: a
+    # single `=` or `IS NULL` comparison of one of the model's own columns with
+    # a value, as built by a one-key hash such as `where(deleted_at: nil)`.
+    # Anything else (SQL strings, `IN`, ranges, `NOT`, `OR`, several clauses)
+    # is harder to match and is flagged for review.
+    def simple_conditions?(model, conditions)
+      relation = model.unscoped.instance_exec(&conditions)
+      predicates = relation.respond_to?(:where_clause) ? relation.where_clause.send(:predicates) : relation.where_values
+      predicates.size == 1 && own_column_equality?(model, predicates.first)
+    rescue StandardError
+      false
+    end
+
+    def own_column_equality?(model, node)
+      node.instance_of?(Arel::Nodes::Equality) &&
+        node.left.is_a?(Arel::Attributes::Attribute) &&
+        node.left.relation.name.to_s == model.table_name &&
+        bound_value?(node.right)
+    end
+
+    def bound_value?(value)
+      return true if value.is_a?(Arel::Nodes::BindParam)
+      # Older Arel wraps raw SQL in `Casted` too.
+      return !casted_value(value).is_a?(Arel::Nodes::SqlLiteral) if value.is_a?(Arel::Nodes::Casted)
+
+      # Raw SQL (`Arel.sql`) is a String rather than a node.
+      [Arel::Nodes::Node, Arel::Attributes::Attribute, String].none? { |klass| value.is_a?(klass) }
+    end
+
+    # The reader is `val` up to Arel 9 and `value` after.
+    def casted_value(node)
+      node.respond_to?(:value) ? node.value : node.val
+    end
+
+    # Unquoted session-dependent values, which index predicates cannot use.
+    SESSION_VALUE = /(?<![\w"`.])(?:CURRENT_\w*|LOCALTIME\w*|SESSION_USER|SYSTEM_USER|USER)(?![\w"`])/i.freeze
+
+    # SQL keywords that may be followed by a parenthesis without being a call.
+    PREDICATE_KEYWORDS = %w[AND OR NOT IN IS LIKE ILIKE BETWEEN].freeze
+
+    # Time literals: relative ones PostgreSQL resolves when an index is created,
+    # and dates, timestamps or times of day, which Rails renders from values
+    # such as `1.day.ago` or `Time.current`. Either would freeze a cutoff the
+    # validation reevaluates.
+    TIME_LITERAL = /\b(?:now|today|tomorrow|yesterday)\b|\A'(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/i.freeze
+
+    # Refuses predicates this helper cannot read safely: comments, literal
+    # forms other than plain single-quoted strings (backslash escapes,
+    # `E'...'`, `$$...$$`), date and time literals, and casts, function calls
+    # or session values such as `CURRENT_*` or `SESSION_USER`, which may be
+    # nondeterministic.
+    def unsafe_index_predicate?(sql)
+      return true if sql.match?(%r{[\\$]|--|/\*})
+      return true if sql.scan(CONDITION_LITERAL).any? { |literal| literal.match?(TIME_LITERAL) }
+
+      unquoted = sql.gsub(CONDITION_LITERAL, "''")
+      unquoted.match?(/[\w&]''|::/) || unquoted.match?(SESSION_VALUE) || function_call?(unquoted)
+    end
+
+    # Whether a parenthesis follows anything other than an operator, another
+    # parenthesis, or a predicate keyword, as in `random()` or `"random"()`.
+    def function_call?(unquoted)
+      unquoted.scan(/([^\s(]*)\s*\(/).flatten.any? do |token|
+        !(token.empty? || token.match?(%r{[=<>!,+*/-]\z}) || PREDICATE_KEYWORDS.include?(token.upcase))
+      end
+    end
+
+    # Fills `%<name>s` placeholders in one pass, so inserted values are never
+    # expanded again.
+    def fill_template(template, values)
+      values = values.transform_keys(&:to_s)
+      template.gsub(/%<(\w+)>s/) do |placeholder|
+        values.key?(Regexp.last_match(1)) ? values[Regexp.last_match(1)].to_s : placeholder
+      end
+    end
+
+    # Older Active Record versions leave empty values (e.g. `references: []`)
+    # behind for plain hash conditions, so only non-empty values count.
+    def plain_where_relation?(relation)
+      (relation.values.reject { |_, value| value.blank? }.keys - %i[where bind]).empty?
+    end
+
+    # Removes `table.` qualifiers outside string literals.
+    def strip_table_qualifier(sql, quoted_table_name)
+      sql.gsub(/#{CONDITION_LITERAL}|#{Regexp.escape("#{quoted_table_name}.")}/) do |match|
+        match.start_with?("'") ? match : ''
+      end
+    end
+
+    # Matches a subquery (`SELECT ...` or `TABLE name`) or a qualified
+    # `table.column` reference once string literals are removed.
+    def foreign_reference?(sql)
+      unquoted = sql.gsub(CONDITION_LITERAL, "''")
+      unquoted.match?(/(?<![\w"`])(?:SELECT|TABLE)(?![\w"`])/i) || unquoted.match?(/[A-Za-z_"`\]]\s*\.\s*[A-Za-z_"`\[]/)
     end
 
     # Prefix used to mask string literals while regex normalization runs, so

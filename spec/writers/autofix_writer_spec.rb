@@ -43,10 +43,57 @@ RSpec.describe DatabaseConsistency::Writers::AutofixWriter, :sqlite, :mysql, :po
     end
 
     context 'when error_slug has no generator' do
-      let(:reports) { [build_report(status: :fail, error_slug: :unknown_slug)] }
+      let(:reports) do
+        [
+          build_report(status: :fail, error_slug: :unknown_slug),
+          build_report(status: :fail, error_slug: :unknown_slug)
+        ]
+      end
 
-      it 'does not raise' do
-        expect { write }.not_to raise_error
+      it 'reports the offenses it skipped' do
+        expect { write }.to output(
+          a_string_including("Skipping 2 NullConstraintChecker offense(s) (unknown_slug): no autofix is available\n")
+        ).to_stdout
+      end
+    end
+
+    context 'when uniqueness reports share columns but only one can be fixed' do
+      def unique_report(index_where_error)
+        double(
+          'report', status: :fail, error_slug: :missing_unique_index, checker_name: 'MissingUniqueIndexChecker',
+                    table_or_model_name: 'Entity', column_or_attribute_name: 'account_id', table_name: 'entities',
+                    columns: %w[account_id], index_where: nil, index_where_error: index_where_error
+        )
+      end
+
+      let(:reports) { [unique_report('the database does not support partial indexes'), unique_report(nil)] }
+
+      it 'fixes the plain one and reports the skipped one' do
+        expect_any_instance_of(DatabaseConsistency::Writers::Autofix::MissingUniqueIndex).to receive(:fix!).once
+        expect { write }.to output(
+          a_string_including(
+            'Skipping autofix for MissingUniqueIndexChecker Entity account_id: ' \
+            "the database does not support partial indexes\n"
+          )
+        ).to_stdout
+      end
+    end
+
+    context 'when a uniqueness report needs a partial index' do
+      let(:reports) do
+        [
+          double(
+            'report', status: :fail, error_slug: :missing_unique_index, checker_name: 'MissingUniqueIndexChecker',
+                      table_or_model_name: 'Entity', column_or_attribute_name: 'account_id', table_name: 'entities',
+                      columns: %w[account_id], index_where: '"is_default" = TRUE', index_where_error: nil,
+                      index_where_review: false
+          )
+        ]
+      end
+
+      it 'fixes it' do
+        expect_any_instance_of(DatabaseConsistency::Writers::Autofix::MissingUniqueIndex).to receive(:fix!)
+        write
       end
     end
 
@@ -277,8 +324,8 @@ RSpec.describe DatabaseConsistency::Writers::AutofixWriter, :sqlite, :mysql, :po
       expect(slug_map[:missing_foreign_key]).to eq(DatabaseConsistency::Writers::Autofix::MissingForeignKey)
     end
 
-    it 'maps missing_unique_index to HasOneMissingUniqueIndex' do
-      expect(slug_map[:missing_unique_index]).to eq(DatabaseConsistency::Writers::Autofix::HasOneMissingUniqueIndex)
+    it 'maps missing_unique_index to MissingUniqueIndex' do
+      expect(slug_map[:missing_unique_index]).to eq(DatabaseConsistency::Writers::Autofix::MissingUniqueIndex)
     end
 
     it 'maps null_constraint_missing to NullConstraintMissing' do
