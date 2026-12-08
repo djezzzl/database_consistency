@@ -5,7 +5,7 @@ const { join } = require('node:path');
 
 const REPO = 'https://github.com/djezzzl/database_consistency';
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-const URL = /https?:\/\/[^\s<>"`)\]]+/g;
+const URL = /https?:\/\/[^\s<>"`)\]]+/gi;
 const git = args => execFileSync('git', args, {
   encoding: 'utf8', maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']
 }).trim();

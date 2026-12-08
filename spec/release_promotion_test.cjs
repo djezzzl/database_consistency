@@ -75,6 +75,15 @@ test('reject oversize X, unknown URLs, missing proof and unsubstantiated full ar
   }
 });
 
+test('uppercase and mixed-case HTTP schemes cannot bypass the proof URL allowlist', () => {
+  for (const link of ['HTTPS://example.com/fabricated', 'hTtPs://example.com/fabricated',
+    'HTTP://example.com/fabricated']) {
+    const bad = draft();
+    bad.linkedin += ` ${link}`;
+    assert.throws(() => load().validateDrafts(bad, source), /unknown URL/);
+  }
+});
+
 test('conservative X weighting counts URLs as 23 and normalizes text', () => {
   assert.equal(load().xWeight(`a ${url}`), 25);
   assert.equal(load().xWeight('界'), 2);
