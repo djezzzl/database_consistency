@@ -2,7 +2,9 @@
 
 ### Unreleased
 
-- Allow `--only-checkers=LIST` in a normal audit (without `--autofix`) to run only the listed checkers. Unknown names are rejected before anything runs, and a `Limited audit` notice is printed to make the reduced coverage explicit. Without the option every enabled checker still runs, and the exit status is unchanged. `--only-checkers` cannot be combined with `--generate-todo`.
+- Allow `--only-checkers=LIST` in a normal audit (without `--autofix`) to run only the listed checkers. Unknown names are rejected before anything runs, and a `Limited audit` notice (on stderr with `--format=json`, plus a `coverage` entry in the JSON document) makes the reduced coverage explicit. Without the option every enabled checker still runs, and the exit status is unchanged. `--only-checkers` cannot be combined with `--generate-todo`.
+- Add opt-in `--format=json` audit output with a versioned envelope, shared checker report fields, and execution errors. Keep stdout parseable by routing startup/configuration diagnostics to stderr, while preserving the default text format and audit exit statuses.
+- Write autofix migrations for the database that owns the changed table: Rails 6.0+ per-database `migrations_paths` choose the directory, next version and duplicate check (with that database's connection pool), a custom primary migrations path is honored instead of hardcoded `db/migrate`, the directory is created when missing, equal changes for different databases are no longer deduplicated into one, and replicas or databases with `database_tasks: false` are skipped with a message instead of receiving migrations meant for another database. Older Rails keeps using the global migrations path.
 - Handle index definitions without `type` (as on Rails main with SQLite) when checking for redundant indexes, instead of raising an exception. Non-B-tree index types and methods are still rejected. Thanks to [Tom Hughes](https://github.com/tomhughes) for fixing it!
 
 ### [3.1.2] - 2026/10/30

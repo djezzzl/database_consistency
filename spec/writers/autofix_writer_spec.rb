@@ -69,6 +69,54 @@ RSpec.describe DatabaseConsistency::Writers::AutofixWriter, :sqlite, :mysql, :po
       end
     end
 
+    context 'when duplicate generators target different migration directories' do
+      let(:report1) { build_report(status: :fail, error_slug: :null_constraint_missing) }
+      let(:report2) { build_report(status: :fail, error_slug: :null_constraint_missing) }
+      let(:reports) { [report1, report2] }
+
+      before do
+        [report1, report2].each do |r|
+          allow(r).to receive(:table_name).and_return('users')
+          allow(r).to receive(:column_name).and_return('email')
+        end
+        allow_any_instance_of(DatabaseConsistency::Writers::Autofix::NullConstraintMissing)
+          .to receive(:migrations_directory) do |generator|
+            generator.report.equal?(report1) ? 'db/migrate' : 'db/animals_migrate'
+          end
+      end
+
+      it 'calls fix! for each database' do
+        fixed = []
+        allow_any_instance_of(DatabaseConsistency::Writers::Autofix::NullConstraintMissing)
+          .to receive(:fix!) { |generator| fixed << generator.migrations_directory }
+        write
+        expect(fixed).to contain_exactly('db/migrate', 'db/animals_migrate')
+      end
+    end
+
+    context 'when a duplicate generator targets a database that does not run migrations' do
+      let(:replica_report) { build_report(status: :fail, error_slug: :null_constraint_missing) }
+      let(:writer_report) { build_report(status: :fail, error_slug: :null_constraint_missing) }
+      let(:reports) { [replica_report, writer_report] }
+
+      before do
+        [replica_report, writer_report].each do |r|
+          allow(r).to receive(:table_name).and_return('users')
+          allow(r).to receive(:column_name).and_return('email')
+        end
+        allow_any_instance_of(DatabaseConsistency::Writers::Autofix::NullConstraintMissing)
+          .to receive(:migratable_database?) { |generator| !generator.report.equal?(replica_report) }
+      end
+
+      it 'still fixes the database that runs migrations' do
+        fixed = []
+        allow_any_instance_of(DatabaseConsistency::Writers::Autofix::NullConstraintMissing)
+          .to receive(:fix!) { |generator| fixed << generator.report }
+        write
+        expect(fixed).to contain_exactly(replica_report, writer_report)
+      end
+    end
+
     context 'when there are different generators' do
       let(:null_report) { build_report(status: :fail, error_slug: :null_constraint_missing) }
       let(:index_report) do

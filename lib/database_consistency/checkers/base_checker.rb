@@ -49,7 +49,7 @@ module DatabaseConsistency
       def report(catch_errors: true)
         return unless preconditions
 
-        @report ||= check
+        @report ||= with_database_model(check)
       rescue StandardError => e
         raise e unless catch_errors
 
@@ -87,6 +87,18 @@ module DatabaseConsistency
 
       def table_or_model_name
         raise NotImplementedError
+      end
+
+      # @return [Class, nil] the model whose database owns the table an autofix migration would change
+      def database_model
+        model if respond_to?(:model, true)
+      end
+
+      def with_database_model(result)
+        Array(result).each do |report|
+          report.database_model ||= database_model if report.respond_to?(:database_model=)
+        end
+        result
       end
 
       def column_or_attribute_name

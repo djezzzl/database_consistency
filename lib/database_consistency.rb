@@ -54,6 +54,7 @@ require 'database_consistency/writers/simple/missing_index_find_by'
 require 'database_consistency/writers/simple/view_missing_primary_key'
 require 'database_consistency/writers/simple/view_primary_key_column_missing'
 require 'database_consistency/writers/simple_writer'
+require 'database_consistency/writers/json_writer'
 
 require 'database_consistency/writers/autofix/helpers/migration'
 require 'database_consistency/writers/autofix/base'
@@ -124,6 +125,7 @@ module DatabaseConsistency
   class << self
     def run(*args, **opts) # rubocop:disable Metrics/MethodLength
       configuration = Configuration.new(*args)
+
       only_checkers = prepare_selection(opts)
 
       reports = Processors.reports(configuration, only_checkers: only_checkers)
@@ -137,7 +139,7 @@ module DatabaseConsistency
 
         0
       else
-        Writers::SimpleWriter.write(reports, config: configuration)
+        write_audit(reports, configuration, opts)
 
         reports.any? { |report| report.status == :fail } || !RescueError.empty? ? 1 : 0
       end
@@ -147,7 +149,10 @@ module DatabaseConsistency
 
     def prepare_selection(opts)
       names = validated_only_checkers(opts[:only_checkers], autofix: opts[:autofix], todo: opts[:todo])
-      puts limited_coverage_notice(names) if names && !opts[:autofix]
+      return names if names.nil? || opts[:autofix]
+
+      notice = limited_coverage_notice(names)
+      opts[:format] == 'json' ? warn(notice) : puts(notice)
       names
     end
 
@@ -165,6 +170,16 @@ module DatabaseConsistency
     def limited_coverage_notice(names)
       "Limited audit: only #{names.join(', ')} selected (checkers disabled in the configuration still do not run); " \
         'all other checkers were skipped. A passing result does not cover them.'
+    end
+
+    def write_audit(reports, configuration, opts)
+      if opts[:format] == 'json'
+        coverage = opts[:only_checkers] ? { only_checkers: opts[:only_checkers] } : nil
+        Writers::JsonWriter.write(reports, errors: RescueError.errors, output: opts.fetch(:output, $stdout),
+                                           coverage: coverage)
+      else
+        Writers::SimpleWriter.write(reports, config: configuration)
+      end
     end
   end
 end
