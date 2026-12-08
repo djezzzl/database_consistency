@@ -235,10 +235,17 @@ module DatabaseConsistency
     end
 
     def bound_value?(value)
-      return true if value.is_a?(Arel::Nodes::BindParam) || value.is_a?(Arel::Nodes::Casted)
+      return true if value.is_a?(Arel::Nodes::BindParam)
+      # Older Arel wraps raw SQL in `Casted` too.
+      return !casted_value(value).is_a?(Arel::Nodes::SqlLiteral) if value.is_a?(Arel::Nodes::Casted)
 
       # Raw SQL (`Arel.sql`) is a String rather than a node.
       [Arel::Nodes::Node, Arel::Attributes::Attribute, String].none? { |klass| value.is_a?(klass) }
+    end
+
+    # The reader is `val` up to Arel 9 and `value` after.
+    def casted_value(node)
+      node.respond_to?(:value) ? node.value : node.val
     end
 
     # Unquoted session-dependent values, which index predicates cannot use.

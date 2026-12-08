@@ -329,6 +329,9 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       'a negation' => -> { where.not(deleted_at: nil) },
       'a column comparison' => -> { where(arel_table[:name].eq(arel_table[:name])) },
       'a raw SQL value' => -> { where(arel_table[:account_id].eq(Arel.sql('account_id + 1'))) },
+      'a raw SQL value wrapped as by older Arel' => lambda {
+        where(arel_table[:account_id].eq(Arel::Nodes::Casted.new(Arel.sql('account_id + 1'), arel_table[:account_id])))
+      },
       'a proc that fails' => -> { raise 'boom' }
     }.each do |description, hard|
       context "with #{description}" do
