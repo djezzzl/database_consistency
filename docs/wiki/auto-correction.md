@@ -4,6 +4,16 @@ The tool has an auto-correction option supported. You can run it with the follow
 $ bundle exec database_consistency -f
 ```
 
+Offenses that cannot be fixed automatically are listed as skipped, with the reason when there is one.
+
+## Uniqueness validations with conditions
+
+A uniqueness validation with `conditions` needs a partial unique index (`where:`), not a full one, which would reject rows the validation allows. Autofix generates it from the conditions, which it renders to SQL once, when it generates the migration.
+
+The fix is skipped, with a reason, when the database does not support partial indexes (MySQL) or when the conditions are more than a plain `where` on the model's own table (such as `order`, joins, subqueries, casts, function calls, session values such as `CURRENT_TIMESTAMP` or `SESSION_USER`, comments, date or time literals such as a `1.day.ago` cutoff, or literals with backslash or dollar quoting).
+
+The migration asks you to double-check the conditions unless they map directly onto the index: a single `=` or `IS NULL` comparison of one of the model's own columns with a value, as written with a one-key hash such as `where(deleted_at: nil)` or `where(active: true)`. SQL strings, lists (`IN`), ranges, `where.not`, `or` and several clauses get the note, since a value computed when the conditions run (such as a `Current` attribute) would be frozen in the index.
+
 ## Scoping auto-correction to specific checkers
 
 Pair `--autofix` with `--only-checkers=LIST` to restrict auto-correction to a comma-separated list of checker class names. Offenses from every other checker are left untouched.

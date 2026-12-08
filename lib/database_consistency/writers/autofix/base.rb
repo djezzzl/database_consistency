@@ -9,6 +9,11 @@ module DatabaseConsistency
         def initialize(report)
           @report = report
         end
+
+        # Returns why the offense cannot be fixed automatically, or nil.
+        def skip_reason
+          nil
+        end
       end
     end
   end

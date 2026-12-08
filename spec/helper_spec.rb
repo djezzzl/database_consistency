@@ -178,6 +178,170 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
     end
   end
 
+  describe '#partial_index_where_sql' do
+    subject(:where_sql) { described_class.partial_index_where_sql(klass, conditions) }
+
+    let(:klass) { define_class }
+
+    before do
+      define_database_with_entity do |table|
+        table.integer :account_id
+        table.string :name
+        table.time :expires_at
+      end
+    end
+
+    context 'with a plain where' do
+      let(:conditions) { -> { where(name: 'a.b').where.not(account_id: nil) } }
+
+      it 'returns the predicate without the table name' do
+        expect(where_sql).to match(/name.? = 'a\.b'/).and(match(/account_id.? IS NOT NULL/))
+        expect(where_sql).not_to include('entities')
+      end
+    end
+
+    context 'with a string literal that looks like the table name' do
+      let(:literal) { "#{klass.quoted_table_name}.x" }
+      let(:conditions) do
+        literal_value = literal
+        -> { where(name: literal_value) }
+      end
+
+      it 'keeps the literal unchanged' do
+        expect(where_sql).to include("'#{literal}'")
+      end
+    end
+
+    context 'with grouped predicates' do
+      let(:conditions) { -> { where("(name = 'x') OR (account_id IN (1, 2))") } }
+
+      it { is_expected.to include("(name = 'x') OR (account_id IN (1, 2))") }
+    end
+
+    context 'with a list of values' do
+      let(:conditions) { -> { where(account_id: [1, 2]) } }
+
+      it { is_expected.to match(/account_id.? IN \(1, 2\)/) }
+    end
+
+    [
+      'name = $$"entities".draft$$',
+      %q(name = E'it\\'s "entities".draft'),
+      "name = 'a\\b'",
+      'name = CURRENT_TIMESTAMP',
+      "name > '12:34:56'",
+      'name = SESSION_USER',
+      'name = user',
+      'account_id IN (TABLE accounts)',
+      'lower(name) = name',
+      '"random"() > 0',
+      'random/**/() > 0',
+      "created_at >= 'today'::timestamp",
+      'name::date >= account_id'
+    ].each do |predicate|
+      context "with a predicate that cannot be read safely: #{predicate}" do
+        let(:conditions) do
+          sql = predicate
+          -> { where(sql) }
+        end
+
+        it { is_expected.to be_nil }
+      end
+    end
+
+    context 'with a time computed when the conditions run' do
+      let(:conditions) { -> { where('name > ?', 1.day.ago) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a time of day computed when the conditions run' do
+      let(:conditions) { -> { where(expires_at: Time.current..(Time.current + 60)) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with empty relation values, as hash conditions leave on older Active Record' do
+      let(:conditions) { -> { where(name: 'a').tap(&:references!) } }
+
+      it 'returns the predicate' do
+        expect(where_sql).to match(/name.? = 'a'/)
+      end
+    end
+
+    context 'with more than a where' do
+      let(:conditions) { -> { where(name: 'a').order(:id) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a subquery' do
+      let(:conditions) { -> { where(account_id: unscoped.select(:account_id)) } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a reference to another table' do
+      let(:conditions) { -> { where('accounts.active = 1') } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with a proc that takes the record' do
+      let(:conditions) { proc { |record| where(name: record ? record.name : 'fallback') } }
+
+      it { is_expected.to be_nil }
+    end
+
+    context 'with quoted columns named like session values or keywords' do
+      let(:conditions) { -> { where('"user" = 1 AND "table" = 2 AND "current_role" = 3') } }
+
+      it { is_expected.to include('"user" = 1') }
+    end
+  end
+
+  describe '#simple_conditions?' do
+    subject { described_class.simple_conditions?(klass, conditions) }
+
+    let(:klass) { define_class }
+
+    before do
+      define_database_with_entity do |table|
+        table.integer :account_id
+        table.string :name
+        table.datetime :deleted_at
+      end
+    end
+
+    [-> { where(deleted_at: nil) }, -> { where(name: 'a') }].each_with_index do |simple, index|
+      context "with one hash equality or IS NULL (#{index})" do
+        let(:conditions) { simple }
+
+        it { is_expected.to be(true) }
+      end
+    end
+
+    {
+      'an SQL string' => -> { where('deleted_at IS NULL') },
+      'several clauses' => -> { where(deleted_at: nil, name: 'a') },
+      'a list' => -> { where(name: %w[a b]) },
+      'a range' => -> { where(account_id: 1..3) },
+      'a negation' => -> { where.not(deleted_at: nil) },
+      'a column comparison' => -> { where(arel_table[:name].eq(arel_table[:name])) },
+      'a raw SQL value' => -> { where(arel_table[:account_id].eq(Arel.sql('account_id + 1'))) },
+      'a raw SQL value wrapped as by older Arel' => lambda {
+        where(arel_table[:account_id].eq(Arel::Nodes::Casted.new(Arel.sql('account_id + 1'), arel_table[:account_id])))
+      },
+      'a proc that fails' => -> { raise 'boom' }
+    }.each do |description, hard|
+      context "with #{description}" do
+        let(:conditions) { hard }
+
+        it { is_expected.to be(false) }
+      end
+    end
+  end
+
   describe '#normalize_condition_sql' do
     context 'with string literals that contain metacharacters' do
       it 'does not unwrap parentheses inside a string literal' do
