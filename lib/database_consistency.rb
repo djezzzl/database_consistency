@@ -54,6 +54,7 @@ require 'database_consistency/writers/simple/missing_index_find_by'
 require 'database_consistency/writers/simple/view_missing_primary_key'
 require 'database_consistency/writers/simple/view_primary_key_column_missing'
 require 'database_consistency/writers/simple_writer'
+require 'database_consistency/writers/json_writer'
 
 require 'database_consistency/writers/autofix/helpers/migration'
 require 'database_consistency/writers/autofix/base'
@@ -140,9 +141,19 @@ module DatabaseConsistency
 
         0
       else
-        Writers::SimpleWriter.write(reports, config: configuration)
+        write_audit(reports, configuration, opts)
 
         reports.any? { |report| report.status == :fail } || !RescueError.empty? ? 1 : 0
+      end
+    end
+
+    private
+
+    def write_audit(reports, configuration, opts)
+      if opts[:format] == 'json'
+        Writers::JsonWriter.write(reports, errors: RescueError.errors, output: opts.fetch(:output, $stdout))
+      else
+        Writers::SimpleWriter.write(reports, config: configuration)
       end
     end
   end

@@ -15,7 +15,14 @@ module DatabaseConsistency
       @singleton.nil?
     end
 
+    def self.errors
+      @singleton ? @singleton.errors : []
+    end
+
+    attr_reader :errors
+
     def initialize
+      @errors = []
       puts 'Some checks failed with an error. Please open an issue on GitHub at https://github.com/djezzzl/database_consistency.'
       puts "Attach the generated file: #{filename}"
       puts 'Thank you for your contribution!'
@@ -23,6 +30,7 @@ module DatabaseConsistency
     end
 
     def call(error)
+      errors << error
       File.open(filename, 'a') do |file|
         file.puts('<===begin===>')
         file.puts('Metadata:')

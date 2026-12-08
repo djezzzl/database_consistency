@@ -77,6 +77,10 @@ module DatabaseConsistency
                              end
       end
 
+      def database_model
+        belongs_to_association? ? association.active_record : association.klass
+      end
+
       # @return [Array<String>]
       def primary_keys
         @primary_keys ||= if belongs_to_association?

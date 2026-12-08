@@ -95,8 +95,11 @@ module DatabaseConsistency
         klass&.new(report, config: config)
       end
 
+      # The same change may be needed in tables with equal names in different databases.
+      # A skipped database must not hide the same change for a database that runs migrations.
       def unique_key(generator)
-        [generator.class, generator.attributes, generator.skip_reason]
+        [generator.class, generator.attributes, generator.migrations_directory, generator.migratable_database?,
+         generator.skip_reason]
       end
     end
   end
