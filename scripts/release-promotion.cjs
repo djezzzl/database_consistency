@@ -99,8 +99,8 @@ function validateDrafts(drafts, source) {
   for (const community of ['ruby', 'rails']) {
     const text = drafts.reddit && drafts.reddit[community];
     validateText(text, source, 10000, 'Reddit');
-    if (!/\bI (?:am (?:a |the )?maintainer|maintain)\b/i.test(text)) {
-      throw new Error('Reddit must disclose maintainer affiliation.');
+    if (!/^I maintain database_consistency\.(?:\s|$)/.test(text)) {
+      throw new Error('Reddit must begin with the project-specific maintainer affiliation disclosure.');
     }
   }
   const medium = drafts.medium;

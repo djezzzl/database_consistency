@@ -23,7 +23,8 @@ Keep numbering out of the post text (the artifact labels each post separately).
 Prefer ASCII for predictable weighting. No link-shortening or paid long posts.
 
 Reddit: separate r/ruby and r/rails drafts. Give a useful problem, explanation
-and limitations, not sales copy. Explicitly say "I maintain database_consistency".
+and limitations, not sales copy. Begin each draft with the exact first sentence
+"I maintain database_consistency." Do not negate or contradict this disclosure.
 No fake first-person experiences. No unsolicited commenting strategy.
 Human must check current community rules, self-promotion policies and flair.
 

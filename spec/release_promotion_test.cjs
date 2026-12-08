@@ -45,6 +45,22 @@ test('valid drafts keep proof links, affiliation and a limited X thread', () => 
   assert.throws(() => load().validateDrafts(bad, source), /affiliation/i);
 });
 
+test('Reddit requires the project-specific disclosure as its first sentence', () => {
+  for (const community of ['ruby', 'rails']) {
+    for (const disclosure of [
+      'I maintain another library. I am not affiliated with database_consistency.',
+      'I am a maintainer of another library.',
+      'Do not say "I maintain database_consistency."',
+      'I maintain database_consistency_plugins.',
+      'I maintain database_consistency, not really.'
+    ]) {
+      const bad = draft();
+      bad.reddit[community] = `${disclosure}\n${url}`;
+      assert.throws(() => load().validateDrafts(bad, source), /affiliation/i);
+    }
+  }
+});
+
 test('reject oversize X, unknown URLs, missing proof and unsubstantiated full articles', () => {
   for (const modify of [
     d => { d.x = ['a'.repeat(258) + ` ${url}`]; },

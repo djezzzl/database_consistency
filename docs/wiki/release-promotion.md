@@ -91,8 +91,9 @@ The prompt travels on stdin, not a process argument; source `@` characters are
 JSON-escaped so they cannot become CLI file attachments. Explicit read, write,
 shell, URL and memory denials provide a second layer beyond the empty tool list.
 
-The validator checks nonempty bounded text, supplied proof URLs, Reddit
-maintainer disclosure, and X's standard 280-character limit with URLs weighted
+The validator checks nonempty bounded text, supplied proof URLs, the exact
+opening Reddit disclosure "I maintain database_consistency.", and X's standard
+280-character limit with URLs weighted
 as 23. Non-ASCII characters are conservatively counted as two after NFC
 normalization, so some valid tweets may be rejected rather than exceeding the
 limit; thread labels are outside the copyable post text. Check the final text in
