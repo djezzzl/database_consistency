@@ -79,13 +79,12 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
   end
 
   it 'still runs processors without registered checkers and keeps only selected reports' do
-    custom = Class.new(DatabaseConsistency::Processors::BaseProcessor) { define_method(:check) { [] } }
+    report = DatabaseConsistency::Report.new(checker_name: 'ColumnPresenceChecker', table_or_model_name: 'Widget',
+                                             column_or_attribute_name: 'code', status: :fail,
+                                             error_slug: nil, error_message: nil)
+    custom = Class.new(DatabaseConsistency::Processors::BaseProcessor) { define_method(:check) { @emitted || [] } }
     processor = custom.new(DatabaseConsistency::Configuration.new, only_checkers: %w[ColumnPresenceChecker])
-    processor.define_singleton_method(:check) do
-      [DatabaseConsistency::Report.new(checker_name: 'ColumnPresenceChecker', table_or_model_name: 'Widget',
-                                       column_or_attribute_name: 'code', status: :fail,
-                                       error_slug: nil, error_message: nil)]
-    end
+    processor.instance_variable_set(:@emitted, [report])
 
     expect(processor.reports.map(&:table_or_model_name)).to eq(%w[Widget])
     expect(DatabaseConsistency::RescueError).to be_empty
