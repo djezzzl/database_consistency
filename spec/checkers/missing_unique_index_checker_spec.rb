@@ -302,7 +302,9 @@ RSpec.describe DatabaseConsistency::Checkers::MissingUniqueIndexChecker, :sqlite
 
       it 'reports the conditions as an index WHERE clause, or why they cannot be one' do
         if ActiveRecord::Base.connection.supports_partial_index?
-          expect(checker.report).to have_attributes(index_where: match(/\A"?is_default"? = /), index_where_error: nil)
+          expect(checker.report).to have_attributes(
+            index_where: match(/\A"?is_default"? = /), index_where_error: nil, index_where_review: false
+          )
         else
           expect(checker.report).to have_attributes(
             index_where: nil, index_where_error: 'the database does not support partial indexes'
@@ -351,6 +353,28 @@ RSpec.describe DatabaseConsistency::Checkers::MissingUniqueIndexChecker, :sqlite
     it 'keeps the literal and accepts the index built from it' do
       expect(ActiveRecord::Base.connection.indexes(:entities).first.where).to include('"entities".draft')
       expect(checker.report).to have_attributes(status: :ok)
+    end
+  end
+
+  context 'when uniqueness conditions are an SQL string' do
+    let(:attribute) { :account_id }
+    let(:klass) do
+      define_class do |klass|
+        klass.validates :account_id, uniqueness: { conditions: -> { where('is_default = ?', true) } }
+      end
+    end
+
+    before do
+      skip('Partial indexes are not supported') unless ActiveRecord::Base.connection.supports_partial_index?
+
+      define_database_with_entity do |table|
+        table.integer :account_id
+        table.boolean :is_default
+      end
+    end
+
+    it 'flags the WHERE clause for review' do
+      expect(checker.report).to have_attributes(index_where: match(/is_default = /), index_where_review: true)
     end
   end
 

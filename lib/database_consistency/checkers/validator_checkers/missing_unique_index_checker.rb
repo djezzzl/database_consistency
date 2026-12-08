@@ -9,7 +9,8 @@ module DatabaseConsistency
         :table_name,
         :columns,
         :index_where,
-        :index_where_error
+        :index_where_error,
+        :index_where_review
       )
 
       def column_or_attribute_name
@@ -37,15 +38,16 @@ module DatabaseConsistency
         end
       end
 
-      def report_template(status, error_slug: nil, index_where: nil, index_where_error: nil)
+      def report_template(status, error_slug: nil, **partial_index)
         Report.new(
           status: status,
           error_slug: error_slug,
           error_message: nil,
           table_name: model.table_name,
           columns: sorted_uniqueness_validator_columns,
-          index_where: index_where,
-          index_where_error: index_where_error,
+          index_where: partial_index[:index_where],
+          index_where_error: partial_index[:index_where_error],
+          index_where_review: partial_index.fetch(:index_where_review, false),
           **report_attributes
         )
       end
@@ -58,7 +60,9 @@ module DatabaseConsistency
         return { index_where_error: 'the database does not support partial indexes' } unless partial_index_supported?
 
         where_sql = Helper.partial_index_where_sql(model, conditions)
-        return { index_where: where_sql } if where_sql
+        if where_sql
+          return { index_where: where_sql, index_where_review: !Helper.simple_conditions?(model, conditions) }
+        end
 
         { index_where_error: 'the uniqueness conditions cannot be translated into an index WHERE clause' }
       end

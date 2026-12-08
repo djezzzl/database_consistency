@@ -228,6 +228,9 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       %q(name = E'it\\'s "entities".draft'),
       "name = 'a\\b'",
       'name = CURRENT_TIMESTAMP',
+      'name = SESSION_USER',
+      'name = user',
+      'account_id IN (TABLE accounts)',
       'lower(name) = name',
       '"random"() > 0',
       'random/**/() > 0',
@@ -280,6 +283,50 @@ RSpec.describe DatabaseConsistency::Helper, :sqlite, :mysql, :postgresql do
       let(:conditions) { proc { |record| where(name: record ? record.name : 'fallback') } }
 
       it { is_expected.to be_nil }
+    end
+
+    context 'with quoted columns named like session values or keywords' do
+      let(:conditions) { -> { where('"user" = 1 AND "table" = 2 AND "current_role" = 3') } }
+
+      it { is_expected.to include('"user" = 1') }
+    end
+  end
+
+  describe '#simple_conditions?' do
+    subject { described_class.simple_conditions?(klass, conditions) }
+
+    let(:klass) { define_class }
+
+    before do
+      define_database_with_entity do |table|
+        table.integer :account_id
+        table.string :name
+        table.datetime :deleted_at
+      end
+    end
+
+    [-> { where(deleted_at: nil) }, -> { where(name: 'a') }].each_with_index do |simple, index|
+      context "with one hash equality or IS NULL (#{index})" do
+        let(:conditions) { simple }
+
+        it { is_expected.to be(true) }
+      end
+    end
+
+    {
+      'an SQL string' => -> { where('deleted_at IS NULL') },
+      'several clauses' => -> { where(deleted_at: nil, name: 'a') },
+      'a list' => -> { where(name: %w[a b]) },
+      'a range' => -> { where(account_id: 1..3) },
+      'a negation' => -> { where.not(deleted_at: nil) },
+      'a column comparison' => -> { where(arel_table[:name].eq(arel_table[:name])) },
+      'a proc that fails' => -> { raise 'boom' }
+    }.each do |description, hard|
+      context "with #{description}" do
+        let(:conditions) { hard }
+
+        it { is_expected.to be(false) }
+      end
     end
   end
 

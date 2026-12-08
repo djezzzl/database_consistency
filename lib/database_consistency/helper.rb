@@ -214,6 +214,35 @@ module DatabaseConsistency
       nil
     end
 
+    # Whether uniqueness `conditions` map directly onto the index predicate: a
+    # single `=` or `IS NULL` comparison of one of the model's own columns with
+    # a value, as built by a one-key hash such as `where(deleted_at: nil)`.
+    # Anything else (SQL strings, `IN`, ranges, `NOT`, `OR`, several clauses)
+    # is harder to match and is flagged for review.
+    def simple_conditions?(model, conditions)
+      relation = model.unscoped.instance_exec(&conditions)
+      predicates = relation.respond_to?(:where_clause) ? relation.where_clause.send(:predicates) : relation.where_values
+      predicates.size == 1 && own_column_equality?(model, predicates.first)
+    rescue StandardError
+      false
+    end
+
+    def own_column_equality?(model, node)
+      node.instance_of?(Arel::Nodes::Equality) &&
+        node.left.is_a?(Arel::Attributes::Attribute) &&
+        node.left.relation.name.to_s == model.table_name &&
+        bound_value?(node.right)
+    end
+
+    def bound_value?(value)
+      return true if value.is_a?(Arel::Nodes::BindParam) || value.is_a?(Arel::Nodes::Casted)
+
+      !value.is_a?(Arel::Nodes::Node) && !value.is_a?(Arel::Attributes::Attribute)
+    end
+
+    # Unquoted session-dependent values, which index predicates cannot use.
+    SESSION_VALUE = /(?<![\w"`.])(?:CURRENT_\w*|LOCALTIME\w*|SESSION_USER|SYSTEM_USER|USER)(?![\w"`])/i.freeze
+
     # SQL keywords that may be followed by a parenthesis without being a call.
     PREDICATE_KEYWORDS = %w[AND OR NOT IN IS LIKE ILIKE BETWEEN].freeze
 
@@ -225,13 +254,14 @@ module DatabaseConsistency
     # Refuses predicates this helper cannot read safely: comments, literal
     # forms other than plain single-quoted strings (backslash escapes,
     # `E'...'`, `$$...$$`), date and time literals, and casts, function calls
-    # or `CURRENT_*`-style values, which may be nondeterministic.
+    # or session values such as `CURRENT_*` or `SESSION_USER`, which may be
+    # nondeterministic.
     def unsafe_index_predicate?(sql)
       return true if sql.match?(%r{[\\$]|--|/\*})
       return true if sql.scan(CONDITION_LITERAL).any? { |literal| literal.match?(TIME_LITERAL) }
 
       unquoted = sql.gsub(CONDITION_LITERAL, "''")
-      unquoted.match?(/[\w&]''|::|\b(?:CURRENT_\w*|LOCALTIME\w*)\b/i) || function_call?(unquoted)
+      unquoted.match?(/[\w&]''|::/) || unquoted.match?(SESSION_VALUE) || function_call?(unquoted)
     end
 
     # Whether a parenthesis follows anything other than an operator, another
@@ -264,11 +294,11 @@ module DatabaseConsistency
       end
     end
 
-    # Matches a subquery or a qualified `table.column` reference once string
-    # literals are removed.
+    # Matches a subquery (`SELECT ...` or `TABLE name`) or a qualified
+    # `table.column` reference once string literals are removed.
     def foreign_reference?(sql)
       unquoted = sql.gsub(CONDITION_LITERAL, "''")
-      unquoted.match?(/\bSELECT\b/i) || unquoted.match?(/[A-Za-z_"`\]]\s*\.\s*[A-Za-z_"`\[]/)
+      unquoted.match?(/(?<![\w"`])(?:SELECT|TABLE)(?![\w"`])/i) || unquoted.match?(/[A-Za-z_"`\]]\s*\.\s*[A-Za-z_"`\[]/)
     end
 
     # Prefix used to mask string literals while regex normalization runs, so

@@ -45,7 +45,8 @@ RSpec.describe DatabaseConsistency::Writers::SimpleWriter, :sqlite, :mysql, :pos
           table_name: 'accounts',
           columns: %w[user_id],
           index_where: index_where,
-          index_where_error: nil
+          index_where_error: nil,
+          index_where_review: false
         )
       end
 
@@ -73,7 +74,7 @@ RSpec.describe DatabaseConsistency::Writers::SimpleWriter, :sqlite, :mysql, :pos
           checker_name: 'MissingUniqueIndexChecker', table_or_model_name: 'Account',
           column_or_attribute_name: 'user_id', status: :fail, error_slug: :missing_unique_index,
           error_message: nil, table_name: 'accounts', columns: %w[user_id], index_where: nil,
-          index_where_error: index_where_error
+          index_where_error: index_where_error, index_where_review: false
         )
       end
 

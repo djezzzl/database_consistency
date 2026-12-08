@@ -1,2 +1,0 @@
-DatabaseConsistencySettings:
-  autofix_partial_indexes: true
