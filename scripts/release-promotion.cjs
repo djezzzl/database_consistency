@@ -111,7 +111,7 @@ function validateDrafts(drafts, source) {
   if (medium.mode === 'article') {
     const code = [...medium.text.matchAll(/```[^\n]*\n([\s\S]*?)```/g)].map(match => match[1].trim());
     if (medium.text.split(/\s+/).length < 600 || code.length === 0 ||
-        !/illustrative.*not (?:executed|verified)/i.test(medium.text) ||
+        !medium.text.includes('Illustrative; not executed or verified') ||
         code.some(example => !source.examples.includes(example))) {
       throw new Error('Medium article needs substantive source-backed, explicitly illustrative examples.');
     }

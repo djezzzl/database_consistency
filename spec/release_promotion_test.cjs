@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { mkdtempSync, readFileSync, rmSync } = require('node:fs');
+const { mkdtempSync, readFileSync, rmSync, statSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -79,6 +79,26 @@ test('conservative X weighting counts URLs as 23 and normalizes text', () => {
   assert.equal(load().xWeight(`a ${url}`), 25);
   assert.equal(load().xWeight('界'), 2);
   assert.equal(load().xWeight('e\u0301'), 2);
+});
+
+test('full Medium articles need the complete unverified-example disclaimer', () => {
+  const example = 'bundle exec database_consistency';
+  const evidence = { ...source, examples: [example] };
+  const article = disclaimer => {
+    const result = draft();
+    result.medium = {
+      mode: 'article',
+      text: `${disclaimer}\n\n${'Source-backed technical explanation. '.repeat(210)}\n\n` +
+        `\`\`\`sh\n${example}\n\`\`\`\n${url}`
+    };
+    return result;
+  };
+  assert.doesNotThrow(() => load().validateDrafts(
+    article('Illustrative; not executed or verified'), evidence));
+  for (const disclaimer of ['Illustrative; verified, not executed',
+    'Illustrative; executed, not verified', 'Illustrative; not executed']) {
+    assert.throws(() => load().validateDrafts(article(disclaimer), evidence), /illustrative/i);
+  }
 });
 
 test('source text is serialized data and cannot change trusted writing instructions', () => {
@@ -169,7 +189,18 @@ test('Copilot runs with no tools or inherited credentials, in a disposable empty
     return '{}';
   });
   assert.equal(result, '{}');
-  assert.throws(() => readFileSync(home));
+  assert.throws(() => statSync(home), { code: 'ENOENT' });
+});
+
+test('temporary Copilot home is also deleted when the subprocess fails', () => {
+  let home;
+  assert.throws(() => load().infer('public source prompt', {
+    PATH: '/bin', COPILOT_GITHUB_TOKEN: 'approved', PROMOTION_MODEL: 'chosen'
+  }, (_command, _args, options) => {
+    home = options.cwd;
+    throw new Error('inference failed');
+  }), /inference failed/);
+  assert.throws(() => statSync(home), { code: 'ENOENT' });
 });
 
 test('release changelog shell step handles both historical unreleased headings', () => {
