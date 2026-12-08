@@ -1,5 +1,7 @@
 After checking out the repo, run `bundle install` to install dependencies. You need to have installed and running `postgresql` and `mysql`. And for each adapter manually create a database called `database_consistency_test` accessible by your local user.
 
+The release-promotion behavior tests included in RSpec also require Node.js 18+.
+
 ## MySQL
 
 `user` is your local user from `$whoami` command

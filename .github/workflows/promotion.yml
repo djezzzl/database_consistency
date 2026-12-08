@@ -1,0 +1,72 @@
+name: Release promotion drafts
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Already published version (blank: latest stable on RubyGems)'
+        type: string
+        required: false
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      PROMOTION_COPILOT_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  drafts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Authorize owner on master (including re-runs)
+        id: authorize
+        env:
+          REPOSITORY: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REPOSITORY" != 'djezzzl/database_consistency' ] ||
+             [ "$ACTOR" != 'djezzzl' ] ||
+             [ "$TRIGGERING_ACTOR" != 'djezzzl' ] ||
+             [ "$REF" != 'refs/heads/master' ]; then
+            echo 'Only the repository owner on master may generate promotion drafts.'
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+        id: checkout
+        with:
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        id: node
+        with:
+          node-version: '22'
+      - name: Install explicitly approved Copilot CLI
+        if: vars.PROMOTION_AI_APPROVED == 'true' && vars.PROMOTION_MODEL != ''
+        run: npm install --global --ignore-scripts @github/copilot@1.0.119
+      - name: Generate and validate drafts (failure does not affect gem publication)
+        id: generate
+        if: ${{ !cancelled() && steps.authorize.outcome == 'success' && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
+        env:
+          PROMOTION_VERSION: ${{ inputs.version }}
+          PROMOTION_OUTPUT: ${{ runner.temp }}/promotion-drafts
+          COPILOT_GITHUB_TOKEN: ${{ secrets.PROMOTION_COPILOT_TOKEN }}
+          PROMOTION_AI_APPROVED: ${{ vars.PROMOTION_AI_APPROVED }}
+          PROMOTION_MODEL: ${{ vars.PROMOTION_MODEL }}
+        run: node scripts/release-promotion.cjs
+      - name: Downloadable drafts or explicitly labeled source-only templates
+        if: ${{ !cancelled() && steps.generate.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-promotion-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/promotion-drafts/
+          retention-days: 14
+          if-no-files-found: error

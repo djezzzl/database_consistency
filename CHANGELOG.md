@@ -1,5 +1,9 @@
 # Changelog
 
+### [Unreleased]
+
+- Add owner-triggered release promotion draft artifacts after gem publication or for an existing RubyGems version. AI is explicitly opt-in; missing setup or generation failures leave labeled source-only writing aids and a separate failed draft job, never a gem republish.
+
 ### [3.1.4] - 2026/12/8
 
 - Allow `--only-checkers=LIST` in a normal audit (without `--autofix`) to run only the listed checkers. Unknown names are rejected before anything runs, and a `Limited audit` notice (on stderr with `--format=json`, plus a `coverage` entry in the JSON document) makes the reduced coverage explicit. Without the option every enabled checker still runs, and the exit status is unchanged. `--only-checkers` cannot be combined with `--generate-todo`.
