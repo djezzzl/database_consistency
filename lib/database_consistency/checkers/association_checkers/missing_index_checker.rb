@@ -67,6 +67,10 @@ module DatabaseConsistency
         )
       end
 
+      def database_model
+        association.klass
+      end
+
       def unique_has_one_association?
         association.scope.nil? && association.macro == :has_one && !association.options[:as].present?
       end

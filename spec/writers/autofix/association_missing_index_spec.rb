@@ -64,6 +64,7 @@ RSpec.describe DatabaseConsistency::Writers::Autofix::AssociationMissingIndex, :
       before do
         allow(Dir).to receive(:[]).with('db/migrate/*_add_posts_user_id_index.rb').and_return([])
         allow(File).to receive(:write)
+        allow(FileUtils).to receive(:mkdir_p)
         allow(ActiveRecord::Migration).to receive(:current_version).and_return('4.2')
       end
 

@@ -5,6 +5,7 @@ DatabaseConsistency is a tool to find inconsistencies and inefficiencies between
 - [Installation](installation.md)
 - [How to run?](how-to-run.md)
   - [Non Rails projects](non-rails-projects.md)
+  - [JSON audit output](json-output.md)
 - [Configuration](configuration.md)
   - [Generate TODO](generate-todo.md)
   - [Multiple configuration](multiple-configuration.md)
