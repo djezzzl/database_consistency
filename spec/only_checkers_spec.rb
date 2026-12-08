@@ -119,6 +119,22 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     expect(DatabaseConsistency::Processors.reports(DatabaseConsistency::Configuration.new)).to eq([])
   end
 
+  it 'builds legacy processors without the selection keyword and still filters their reports' do
+    report = DatabaseConsistency::Report.new(
+      checker_name: 'Other', table_or_model_name: 'T', column_or_attribute_name: 'c',
+      status: :fail, error_slug: :x, error_message: nil
+    )
+    legacy = Class.new do
+      define_method(:initialize) { |_configuration| }
+      define_method(:reports) { [report] }
+    end
+    allow(DatabaseConsistency::Processors::BaseProcessor).to receive(:descendants).and_return([legacy])
+    configuration = DatabaseConsistency::Configuration.new
+
+    expect(DatabaseConsistency::Processors.reports(configuration, only_checkers: %w[ColumnPresenceChecker])).to eq([])
+    expect(DatabaseConsistency::Processors.reports(configuration, only_checkers: %w[Other])).to eq([report])
+  end
+
   it 'rejects unknown checker names before running anything' do
     expect(DatabaseConsistency::Processors).not_to receive(:reports)
 

@@ -5,12 +5,24 @@ module DatabaseConsistency
   module Processors
     def self.reports(configuration, only_checkers: nil)
       reports = BaseProcessor.descendants.flat_map do |processor|
-        options = only_checkers ? { only_checkers: only_checkers } : {}
-        processor.new(configuration, **options).reports
+        build_processor(processor, configuration, only_checkers).reports
       end
       return reports unless only_checkers
 
       reports.select { |report| only_checkers.include?(report.checker_name) }
+    end
+
+    def self.build_processor(processor, configuration, only_checkers)
+      return processor.new(configuration) unless only_checkers && accepts_only_checkers?(processor)
+
+      processor.new(configuration, only_checkers: only_checkers)
+    end
+
+    # Custom processors with a legacy constructor are built as before; their reports are filtered by name instead.
+    def self.accepts_only_checkers?(processor)
+      processor.instance_method(:initialize).parameters.any? do |type, name|
+        type == :keyrest || (%i[key keyreq].include?(type) && name == :only_checkers)
+      end
     end
 
     # The base class for processors
