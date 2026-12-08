@@ -78,6 +78,22 @@ RSpec.describe DatabaseConsistency, '.run with only_checkers', :sqlite, :mysql, 
     audit(only_checkers: %w[ColumnPresenceChecker])
   end
 
+  it 'still runs processors without registered checkers and keeps only selected reports' do
+    stub_const('CustomProcessor', Class.new(DatabaseConsistency::Processors::BaseProcessor) do
+      def check
+        %w[CustomChecker ColumnPresenceChecker].map do |name|
+          DatabaseConsistency::Report.new(checker_name: name, table_or_model_name: 'Widget',
+                                          column_or_attribute_name: 'code', status: :fail)
+        end
+      end
+    end)
+
+    reports = DatabaseConsistency::Processors.reports(DatabaseConsistency::Configuration.new,
+                                                      only_checkers: %w[ColumnPresenceChecker])
+
+    expect(reports.map(&:checker_name).uniq).to eq(%w[ColumnPresenceChecker])
+  end
+
   it 'rejects unknown checker names before running anything' do
     expect(DatabaseConsistency::Processors).not_to receive(:reports)
 

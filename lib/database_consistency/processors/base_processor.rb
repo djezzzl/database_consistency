@@ -4,9 +4,12 @@ module DatabaseConsistency
   # The module for processors
   module Processors
     def self.reports(configuration, only_checkers: nil)
-      BaseProcessor.descendants.flat_map do |processor|
+      reports = BaseProcessor.descendants.flat_map do |processor|
         processor.new(configuration, only_checkers: only_checkers).reports
       end
+      return reports unless only_checkers
+
+      reports.select { |report| only_checkers.include?(report.checker_name) }
     end
 
     # The base class for processors
@@ -26,7 +29,7 @@ module DatabaseConsistency
 
       # @return [Array<Hash>]
       def reports(catch_errors: true)
-        return [] if only_checkers && enabled_checkers.empty?
+        return [] if only_checkers && self.class.checkers.any? && enabled_checkers.empty?
 
         @reports ||= check
       rescue StandardError => e
