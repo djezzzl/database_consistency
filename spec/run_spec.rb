@@ -71,6 +71,9 @@ RSpec.describe DatabaseConsistency, '.run', :sqlite, :mysql, :postgresql do
 
   context 'with an inconsistent schema' do
     before do
+      # ForeignKeyCascadeChecker reads foreign keys, which the AR 4.2 SQLite adapter does not implement.
+      skip('older versions are not supported with sqlite3') if ActiveRecord::VERSION::MAJOR < 5 && adapter == 'sqlite3'
+
       define_database do
         create_table :run_authors do |t|
           t.string :name
