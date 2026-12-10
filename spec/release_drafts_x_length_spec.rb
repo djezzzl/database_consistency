@@ -9,6 +9,7 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight("See #{long_url}")).to eq(4 + 23)
     expect(described_class.weight('rubygems.org')).to eq(23)
     expect(described_class.weight('See rubygems.org.')).to eq(4 + 23 + 1)
+    expect(described_class.weight('bit.ly/abcde')).to eq(23)
   end
 
   it 'counts CJK characters and emoji as two' do

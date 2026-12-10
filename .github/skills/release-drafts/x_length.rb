@@ -7,7 +7,7 @@ module XLength
   URL_WEIGHT = 23
   LIGHT_RANGES = [0..4351, 8192..8205, 8208..8223, 8242..8247].freeze
   EMOJI_PARTS = [0x200D, 0x20E3, 0xFE0F].freeze
-  URL = %r{(?:https?://|\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|co)\b)\S*?(?=[.,!?;:)\]'"]*(?:\s|\z))}i.freeze
+  URL = %r{(?:https?://|\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|co|ly|me|edu|gov|app|ai)\b)\S*?(?=[.,!?;:)\]'"]*(?:\s|\z))}i.freeze
 
   module_function
 
