@@ -20,6 +20,11 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight("https://a.com/!?#{'a' * 280}")).to be > 280
     expect(described_class.weight("https://-a.com/#{'a' * 280}")).to be > 280
     expect(described_class.weight("https://a.com/#{'a' * 5000}")).to be > 280
+    expect(described_class.weight("https://example.com/#{'a' * 3980}?#{'b' * 100}")).to be > 280
+    expect(described_class.weight("http\u017F://example.com/#{'a' * 261}")).to be > 280
+    expect(described_class.weight("\uFEFFhttps://example.com/#{'a' * 260}")).to be > 280
+    expect(described_class.weight("https://#{'a' * 63}.com.#{'b' * 64}.com/#{'c' * 160}")).to be > 280
+    expect(described_class.weight('HTTPS://`.uk')).to be >= 23
   end
 
   it 'never counts a bare name that X may link below 23' do

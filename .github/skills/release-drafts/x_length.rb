@@ -10,24 +10,26 @@ module XLength
   LIGHT_RANGES = [0..4351, 8192..8205, 8208..8223, 8242..8247].freeze
   # Light code points that X may count as an emoji on their own.
   EMOJI_LIGHT = [0xA9, 0xAE].freeze
+  # X's domain characters: anything but its punctuation list (which leaves out " and `), spaces, directional
+  # marks and noncharacters. Emoji and symbols are allowed, and - and _ are kept as X allows them inside names.
+  DOMAIN_CHAR = '[^\\s\\u0085\\u00A0\\u1680\\u180E\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000' \
+                '\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF\\uFFFE\\uFFFF' \
+                '!#$%&\'()*+,./:;<=>?@\\[\\\\\\]^{|}~]'
   # Only links of this narrow shape count as 23: a valid host ending in a common TLD, then an optional plain path
   # (balanced parentheses allowed) that ends where X would end it. A query, port or fragment is counted as text
   # after the link, and so are t.co links, which have their own rules.
   TLDS = 'com|org|net|io|dev|app|co|me|ly|gov|edu|ai'
+  # ASCII only and lowercase only: Unicode case folding would let `ſ` stand for `s`.
   HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
   PATH_CHAR = '[A-Za-z0-9_./-]'
+  # The host must end here: X would read a longer host and might reject it.
+  HOST_END = "(?![@+]|#{DOMAIN_CHAR}|\\.#{DOMAIN_CHAR})"
   LINK = Regexp.new(
-    "(?<![A-Za-z0-9@$#\uFF20\uFF03])https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})(?![a-z0-9@+-])" \
-    "(?:/(?:#{PATH_CHAR}|\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?",
-    Regexp::IGNORECASE
+    "(?<![A-Za-z0-9@$#\uFF20\uFF03\uFEFF\uFFFE\uFFFF])https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})" \
+    "#{HOST_END}(?:/(?:#{PATH_CHAR}|\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?"
   )
-  # X counts longer links as text.
+  # X counts longer links as text. The whole run up to the next space is measured, since X may read further.
   MAX_LINK_LENGTH = 4000
-  # X's domain characters: anything but ASCII punctuation (other than - and _), spaces, directional marks and
-  # noncharacters. Emoji and symbols are allowed.
-  DOMAIN_CHAR = '[^\\s\\u0085\\u00A0\\u1680\\u180E\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000' \
-                '\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF\\uFFFE\\uFFFF' \
-                '!"#$%&\'()*+,./:;<=>?@\\[\\\\\\]^`{|}~]'
   # Anything X might link without a protocol contains `name.xx`, possibly starting mid-word. Such a link is at least
   # 4 characters and counts as 23, so 19 is added per candidate. This overcounts code and email addresses.
   BARE_LINK_EXTRA = 19
@@ -42,7 +44,7 @@ module XLength
   def weight(post)
     links = 0
     text = post.unicode_normalize(:nfc).gsub(LINK) do |link|
-      next link if link.length > MAX_LINK_LENGTH
+      next link if link.length + Regexp.last_match.post_match[/\A\S*/].length > MAX_LINK_LENGTH
 
       links += 1
       ' '
