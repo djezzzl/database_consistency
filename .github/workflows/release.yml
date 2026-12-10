@@ -10,12 +10,12 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
-    if: github.actor == 'djezzzl' && github.triggering_actor == 'djezzzl' && github.ref == 'refs/heads/master'
+    if: github.actor == 'djezzzl'
     permissions:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v3
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -27,47 +27,33 @@ jobs:
         run: bundle install
 
       - name: Validate version format
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
-          ruby -e 'abort "Invalid version format" unless /\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z/.match?(ENV.fetch("VERSION"))'
+          if ! echo "${{ github.event.inputs.version }}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid version format: ${{ github.event.inputs.version }}. Expected semver (e.g. 1.2.3)"
+            exit 1
+          fi
 
       - name: Bump version
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
-          sed -i "s/VERSION = '.*'/VERSION = '$VERSION'/" lib/database_consistency/version.rb
+          sed -i "s/VERSION = '.*'/VERSION = '${{ github.event.inputs.version }}'/" lib/database_consistency/version.rb
 
       - name: Update changelog
         env:
           VERSION: ${{ github.event.inputs.version }}
         run: |
           DATE=$(date +%Y/%m/%d)
-          sed -i.bak -E "s~^### (\[Unreleased\]|Unreleased)$~### [$VERSION] - $DATE~" CHANGELOG.md
+          sed -i.bak -e "s|^### \[Unreleased\]|### [$VERSION] - $DATE|" CHANGELOG.md
           rm -f CHANGELOG.md.bak
 
       - name: Commit version bump
-        env:
-          VERSION: ${{ inputs.version }}
         run: |
           git config user.name "Evgenii Demin"
           git config user.email "lawliet.djez@gmail.com"
           git add lib/database_consistency/version.rb CHANGELOG.md
-          git commit -m "Release v$VERSION"
+          git commit -m "Release v${{ github.event.inputs.version }}"
           git push origin HEAD
 
       - name: Release gem
         env:
           GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
         run: bundle exec rake release
-
-  drafts:
-    needs: release
-    if: needs.release.result == 'success'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/promotion.yml
-    with:
-      version: ${{ inputs.version }}
-    secrets:
-      PROMOTION_COPILOT_TOKEN: ${{ secrets.PROMOTION_COPILOT_TOKEN }}

@@ -50,7 +50,6 @@ Besides that, the tool provides:
 - [slow start with TODO files](docs/wiki/generate-todo.md)
 - [support of custom checker](docs/wiki/custom-checker.md)
 - [JSON audit output](docs/wiki/json-output.md)
-- [Maintainer release promotion drafts](docs/wiki/release-promotion.md)
 
 We support the following databases: `SQLite3`, `PostgreSQL` and `MySQL`.  
 We support [ActiveRecord](https://github.com/rails/rails/tree/master/activerecord) only at the moment.
