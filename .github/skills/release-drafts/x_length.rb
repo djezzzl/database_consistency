@@ -8,7 +8,17 @@ module XLength
   LIGHT_RANGES = [0..4351, 8192..8205, 8208..8223, 8242..8247].freeze
   EMOJI_PARTS = [0x200D, 0x20E3, 0xFE0F].freeze
   EMOJI_RANGES = [0x2600..0x27BF, 0x1F000..0x1FAFF].freeze
-  URL = %r{(?:https?://|\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|co|ly|me|edu|gov|app|ai)\b)\S*?(?=[.,!?;:)\]'"]*(?:\s|\z))}i.freeze
+  TEXT_STYLE = 0xFE0E
+  TRAILING = %q{(?=[.,!?;:)\]'"]*(?:\s|\z))}
+  # Balanced parentheses stay in a link, as in Wikipedia URLs.
+  LINK_BODY = '(?:\([^\s()]*\)|\S)*?'
+  # X links any bare name ending in a real top-level domain (`1.day` in `1.day.ago` is one). Without the full list,
+  # treat every shortest `name.letters` as a link so posts are never undercounted. A domain right after "@" is part
+  # of an email address, which X does not shorten.
+  BARE_DOMAIN = '(?<![@\w.-])[a-z0-9-]+(?:\.[a-z0-9-]+)*?\.[a-z]{2,}(?![a-z0-9-])'
+  URL = Regexp.new(
+    "https?://#{LINK_BODY}#{TRAILING}|#{BARE_DOMAIN}(?:[/?#]#{LINK_BODY}#{TRAILING})?", Regexp::IGNORECASE
+  )
 
   module_function
 
@@ -23,7 +33,8 @@ module XLength
   end
 
   def grapheme_weight(grapheme)
-    return 2 if emoji?(grapheme)
+    # X counts a text-style variation selector after an emoji separately.
+    return 2 + (2 * grapheme.each_codepoint.count(TEXT_STYLE)) if emoji?(grapheme)
 
     grapheme.each_codepoint.sum { |codepoint| light?(codepoint) ? 1 : 2 }
   end

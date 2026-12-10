@@ -10,6 +10,13 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight('rubygems.org')).to eq(23)
     expect(described_class.weight('See rubygems.org.')).to eq(4 + 23 + 1)
     expect(described_class.weight('bit.ly/abcde')).to eq(23)
+    expect(described_class.weight('see https://en.wikipedia.org/wiki/Ruby_(programming_language) now')).to eq(31)
+    expect(described_class.weight('(see https://github.com/a)')).to eq(1 + 4 + 23 + 1)
+    expect(described_class.weight('a 1.day.ago cutoff')).to eq(2 + 23 + 4 + 7)
+  end
+
+  it 'does not count email addresses as links' do
+    expect(described_class.weight('mail me@example.com ok')).to eq(22)
   end
 
   it 'counts CJK characters and emoji as two' do
@@ -18,6 +25,7 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight('1️⃣')).to eq(2)
     expect(described_class.weight('©️')).to eq(2)
     expect(described_class.weight("漢\u0301")).to eq(3)
+    expect(described_class.weight("x\u2603\uFE0E y")).to eq(7)
   end
 
   it 'rejects threads with an empty or overlong post' do
