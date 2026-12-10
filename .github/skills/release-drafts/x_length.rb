@@ -25,16 +25,17 @@ module XLength
   PATH_CHAR = '[A-Za-z0-9_./-]'
   # The host must end here: X would read a longer host and might reject it.
   HOST_END = "(?![@+]|#{DOMAIN_CHAR}|\\.#{DOMAIN_CHAR})"
-  LINK = Regexp.new(
-    "(?<!\\S)https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})" \
-    "#{HOST_END}(?:/(?:#{PATH_CHAR}|(?<=[A-Za-z0-9_])\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?"
-  )
   # X counts longer links as text. The whole run up to the next space is measured, since X may read further.
   MAX_LINK_LENGTH = 4000
-  # Anything X might link without a protocol contains `name.xx`, possibly starting mid-word. Such a link is at least
-  # 4 characters and counts as 23, so 19 is added per candidate. This overcounts code and email addresses.
+  LINK = Regexp.new(
+    "(?<!\\S)https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})" \
+    "#{HOST_END}(?:/(?:#{PATH_CHAR}|(?<=[A-Za-z0-9_])\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?" \
+    "(?=(\\S{0,#{MAX_LINK_LENGTH}}))"
+  )
+  # Anything X might link without a protocol contains `name.xx`. Such a link is at least 4 characters and counts as
+  # 23, so 19 is added for every `.xx` after a domain character. This overcounts code and email addresses.
   BARE_LINK_EXTRA = 19
-  BARE_CANDIDATE = Regexp.new("#{DOMAIN_CHAR}+\\.\\p{L}[\\p{L}\\p{M}]")
+  BARE_CANDIDATE = Regexp.new("(?<=#{DOMAIN_CHAR})\\.\\p{L}[\\p{L}\\p{M}]")
 
   module_function
 
@@ -43,10 +44,9 @@ module XLength
   end
 
   def weight(post)
-    post = post.unicode_normalize(:nfc)
     links = 0
-    text = post.gsub(LINK) do |link|
-      next link if link.length + post[Regexp.last_match.end(0), MAX_LINK_LENGTH + 1][/\A\S*/].length > MAX_LINK_LENGTH
+    text = post.unicode_normalize(:nfc).gsub(LINK) do |link|
+      next link if link.length + Regexp.last_match(1).length > MAX_LINK_LENGTH
 
       links += 1
       ' '
