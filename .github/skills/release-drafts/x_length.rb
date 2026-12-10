@@ -15,8 +15,9 @@ module XLength
   DOMAIN_CHAR = '[^\\s\\u0085\\u00A0\\u1680\\u180E\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000' \
                 '\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069\\uFEFF\\uFFFE\\uFFFF' \
                 '!#$%&\'()*+,./:;<=>?@\\[\\\\\\]^{|}~]'
-  # Only links of this narrow shape count as 23: a valid host ending in a common TLD, then an optional plain path
-  # (balanced parentheses allowed) that ends where X would end it. A query, port or fragment is counted as text
+  # Only links of this narrow shape count as 23: at the start of the text or after whitespace (X may swallow a link
+  # glued to other text), a valid host ending in a common TLD, then an optional plain path (balanced parentheses
+  # allowed after a letter, digit or _) that ends where X would end it. A query, port or fragment is counted as text
   # after the link, and so are t.co links, which have their own rules.
   TLDS = 'com|org|net|io|dev|app|co|me|ly|gov|edu|ai'
   # ASCII only and lowercase only: Unicode case folding would let `ſ` stand for `s`.
@@ -25,8 +26,8 @@ module XLength
   # The host must end here: X would read a longer host and might reject it.
   HOST_END = "(?![@+]|#{DOMAIN_CHAR}|\\.#{DOMAIN_CHAR})"
   LINK = Regexp.new(
-    "(?<![A-Za-z0-9@$#\uFF20\uFF03\uFEFF\uFFFE\uFFFF])https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})" \
-    "#{HOST_END}(?:/(?:#{PATH_CHAR}|\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?"
+    "(?<!\\S)https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})" \
+    "#{HOST_END}(?:/(?:#{PATH_CHAR}|(?<=[A-Za-z0-9_])\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?"
   )
   # X counts longer links as text. The whole run up to the next space is measured, since X may read further.
   MAX_LINK_LENGTH = 4000
@@ -42,9 +43,10 @@ module XLength
   end
 
   def weight(post)
+    post = post.unicode_normalize(:nfc)
     links = 0
-    text = post.unicode_normalize(:nfc).gsub(LINK) do |link|
-      next link if link.length + Regexp.last_match.post_match[/\A\S*/].length > MAX_LINK_LENGTH
+    text = post.gsub(LINK) do |link|
+      next link if link.length + post[Regexp.last_match.end(0), MAX_LINK_LENGTH + 1][/\A\S*/].length > MAX_LINK_LENGTH
 
       links += 1
       ' '

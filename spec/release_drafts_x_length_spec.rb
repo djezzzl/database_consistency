@@ -13,7 +13,8 @@ RSpec.describe XLength, sqlite: true do
 
   it 'ends links where X does' do
     expect(described_class.weight('https://example.com/🙂')).to eq(23 + 2)
-    expect(described_class.weight('https://example.com,https://example.org')).to eq(23 + 1 + 23)
+    expect(described_class.weight('https://example.com https://example.org')).to eq(23 + 1 + 23)
+    expect(described_class.weight('https://example.com,https://example.org')).to be >= 47
     expect(described_class.weight('https://example.com#top')).to eq(23 + 4)
     expect(described_class.weight('xhttps://example.com')).to eq(20 + 19)
     expect(described_class.weight('https://a.com/?(foo)')).to eq(23 + 6)
@@ -25,6 +26,8 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight("\uFEFFhttps://example.com/#{'a' * 260}")).to be > 280
     expect(described_class.weight("https://#{'a' * 63}.com.#{'b' * 64}.com/#{'c' * 160}")).to be > 280
     expect(described_class.weight('HTTPS://`.uk')).to be >= 23
+    expect(described_class.weight("https://a_b.com/https://a.com/#{'a' * 251}")).to be > 280
+    expect(described_class.weight("https://a.com/.(#{'a' * 255})")).to be > 280
   end
 
   it 'never counts a bare name that X may link below 23' do
