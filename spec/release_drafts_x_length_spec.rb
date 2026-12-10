@@ -3,29 +3,36 @@
 require_relative '../.github/skills/release-drafts/x_length'
 
 RSpec.describe XLength, sqlite: true do
-  it 'counts every link as 23 characters, bare domains included' do
+  it 'counts https links as 23 characters' do
     long_url = "https://github.com/djezzzl/database_consistency/blob/master/#{'a' * 100}"
 
     expect(described_class.weight("See #{long_url}")).to eq(4 + 23)
-    expect(described_class.weight('rubygems.org')).to eq(23)
-    expect(described_class.weight('See rubygems.org.')).to eq(4 + 23 + 1)
-    expect(described_class.weight('bit.ly/abcde')).to eq(23)
     expect(described_class.weight('see https://en.wikipedia.org/wiki/Ruby_(programming_language) now')).to eq(31)
     expect(described_class.weight('(see https://github.com/a)')).to eq(1 + 4 + 23 + 1)
-    expect(described_class.weight('a 1.day.ago cutoff')).to eq(2 + 23 + 4 + 7)
   end
 
-  it 'does not count email addresses as links' do
-    expect(described_class.weight('mail me@example.com ok')).to eq(22)
+  it 'ends links where X does' do
+    expect(described_class.weight('https://example.com/🙂')).to eq(23 + 2)
+    expect(described_class.weight('https://example.com,https://example.org')).to eq(23 + 1 + 23)
+    expect(described_class.weight('https://example.com#top')).to eq(23 + 4)
+    expect(described_class.weight('xhttps://example.com')).to eq(20 + 19)
   end
 
-  it 'counts CJK characters and emoji as two' do
+  it 'never counts a bare name that X may link below 23' do
+    expect(described_class.weight('a 1.day.ago cutoff')).to eq(18 + 19 + 19)
+    expect(described_class.weight('ApplicationRecord.connection')).to eq(28 + 19)
+    expect(described_class.weight('rubygems.org')).to eq(12 + 19)
+    expect(described_class.weight('https://❤.day')).to eq(14 + 19)
+    expect(described_class.weight('t.co/abc')).to eq(8 + 19)
+  end
+
+  it 'counts CJK characters and emoji code points as two' do
     expect(described_class.weight('日本')).to eq(4)
-    expect(described_class.weight('👍🏽')).to eq(2)
-    expect(described_class.weight('1️⃣')).to eq(2)
-    expect(described_class.weight('©️')).to eq(2)
     expect(described_class.weight("漢\u0301")).to eq(3)
     expect(described_class.weight("x\u2603\uFE0E y")).to eq(7)
+    expect(described_class.weight("\u{1F44D}\u0301")).to eq(3)
+    expect(described_class.weight("\u2603\u200D\u2603")).to eq(5)
+    expect(described_class.weight('©')).to eq(2)
   end
 
   it 'rejects threads with an empty or overlong post' do
