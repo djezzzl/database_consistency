@@ -42,7 +42,9 @@ Input: an optional version `X.Y.Z`. Without it, use the latest released version.
   check out the tag in a temporary directory outside the repository (for example `git worktree add /tmp/dc-X.Y.Z
   vX.Y.Z`, removed afterwards) and use a small SQLite script or one of the `rails*-example` apps. Use a Gemfile from
   that checkout: the root `Gemfile` for a standalone script (`BUNDLE_GEMFILE=/tmp/dc-X.Y.Z/Gemfile`), or the example
-  app's own Gemfile, which loads the gem from `path: '../'`. Confirm
+  app's own Gemfile, which loads the gem from `path: '../'`. Run `bundle install` with that `BUNDLE_GEMFILE` first
+  (the lockfile it writes stays in the temporary checkout); if it fails, copy the repository's `Gemfile.lock` next to
+  that Gemfile and run `bundle install --local`. Confirm
   `Gem.loaded_specs['database_consistency'].full_gem_path` is the temporary checkout; otherwise the current branch's
   code is what runs. For a before/after, do the same with the previous tag. Keep scratch files out of the
   repository and record the adapter and Rails version in `sources.md`.
