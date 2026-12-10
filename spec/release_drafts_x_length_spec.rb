@@ -8,11 +8,13 @@ RSpec.describe XLength, sqlite: true do
 
     expect(described_class.weight("See #{long_url}")).to eq(4 + 23)
     expect(described_class.weight('rubygems.org')).to eq(23)
+    expect(described_class.weight('See rubygems.org.')).to eq(4 + 23 + 1)
   end
 
   it 'counts CJK characters and emoji as two' do
     expect(described_class.weight('日本')).to eq(4)
     expect(described_class.weight('👍🏽')).to eq(2)
+    expect(described_class.weight('1️⃣')).to eq(2)
   end
 
   it 'rejects threads with an empty or overlong post' do
