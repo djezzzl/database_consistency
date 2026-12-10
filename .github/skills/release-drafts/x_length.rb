@@ -10,19 +10,19 @@ module XLength
   LIGHT_RANGES = [0..4351, 8192..8205, 8208..8223, 8242..8247].freeze
   # Light code points that X may count as an emoji on their own.
   EMOJI_LIGHT = [0xA9, 0xAE].freeze
-  # Links whose host ends in one of these are counted as 23; X links them whatever the name in front. t.co links
-  # have their own rules and fall back to the bare-name count.
+  # Only links of this narrow shape count as 23: a valid host ending in a common TLD, then an optional plain path
+  # (balanced parentheses allowed) that ends where X would end it. A query, port or fragment is counted as text
+  # after the link, and so are t.co links, which have their own rules.
   TLDS = 'com|org|net|io|dev|app|co|me|ly|gov|edu|ai'
-  # Characters X keeps inside a link path or query, minus parentheses, which only count when balanced.
-  BODY_CHAR = "[A-Za-z0-9!*';:=+,.$/%#\\[\\]_~&|@?-]"
-  BODY = "(?:\\(#{BODY_CHAR}*\\)|(?!https?://)#{BODY_CHAR})*?"
-  # X does not end a link on the other characters; they are counted as text after it.
-  BODY_END = "(?=[^A-Za-z0-9_=#/\\s-]*?(?:(?=https?://)|(?!#{BODY_CHAR}|\\()))"
+  HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+  PATH_CHAR = '[A-Za-z0-9_./-]'
   LINK = Regexp.new(
-    "(?<![A-Za-z0-9@$#\uFF20\uFF03])https?://(?!t\\.co\\b)(?:[a-z0-9-]+\\.)+(?:#{TLDS})(?![a-z0-9@+-])(?::[0-9]+)?" \
-    "(?:[/?]#{BODY}#{BODY_END})?",
+    "(?<![A-Za-z0-9@$#\uFF20\uFF03])https?://(?!t\\.co\\b)(?:#{HOST_LABEL}\\.)+(?:#{TLDS})(?![a-z0-9@+-])" \
+    "(?:/(?:#{PATH_CHAR}|\\(#{PATH_CHAR}+\\))*(?<=[A-Za-z0-9_/)-]))?",
     Regexp::IGNORECASE
   )
+  # X counts longer links as text.
+  MAX_LINK_LENGTH = 4000
   # X's domain characters: anything but ASCII punctuation (other than - and _), spaces, directional marks and
   # noncharacters. Emoji and symbols are allowed.
   DOMAIN_CHAR = '[^\\s\\u0085\\u00A0\\u1680\\u180E\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000' \
@@ -31,7 +31,7 @@ module XLength
   # Anything X might link without a protocol contains `name.xx`, possibly starting mid-word. Such a link is at least
   # 4 characters and counts as 23, so 19 is added per candidate. This overcounts code and email addresses.
   BARE_LINK_EXTRA = 19
-  BARE_CANDIDATE = Regexp.new("#{DOMAIN_CHAR}+\\.\\p{L}{2}")
+  BARE_CANDIDATE = Regexp.new("#{DOMAIN_CHAR}+\\.\\p{L}[\\p{L}\\p{M}]")
 
   module_function
 
@@ -40,9 +40,13 @@ module XLength
   end
 
   def weight(post)
-    post = post.unicode_normalize(:nfc)
-    links = post.scan(LINK).size
-    text = post.gsub(LINK, ' ')
+    links = 0
+    text = post.unicode_normalize(:nfc).gsub(LINK) do |link|
+      next link if link.length > MAX_LINK_LENGTH
+
+      links += 1
+      ' '
+    end
     text_weight(text) - links + (links * URL_WEIGHT) + (text.scan(BARE_CANDIDATE).size * BARE_LINK_EXTRA)
   end
 

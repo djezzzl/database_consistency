@@ -16,6 +16,10 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight('https://example.com,https://example.org')).to eq(23 + 1 + 23)
     expect(described_class.weight('https://example.com#top')).to eq(23 + 4)
     expect(described_class.weight('xhttps://example.com')).to eq(20 + 19)
+    expect(described_class.weight('https://a.com/?(foo)')).to eq(23 + 6)
+    expect(described_class.weight("https://a.com/!?#{'a' * 280}")).to be > 280
+    expect(described_class.weight("https://-a.com/#{'a' * 280}")).to be > 280
+    expect(described_class.weight("https://a.com/#{'a' * 5000}")).to be > 280
   end
 
   it 'never counts a bare name that X may link below 23' do
@@ -24,6 +28,7 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight('rubygems.org')).to eq(12 + 19)
     expect(described_class.weight('https://❤.day')).to eq(14 + 19)
     expect(described_class.weight('t.co/abc')).to eq(8 + 19)
+    expect(described_class.weight('a.कॉम')).to eq(5 + 19)
   end
 
   it 'counts CJK characters and emoji code points as two' do
