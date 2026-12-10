@@ -24,5 +24,6 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.check("ok\n---\n#{'a' * 280}").last).to be(true)
     expect(described_class.check("ok\n---\n#{'a' * 281}").last).to be(false)
     expect(described_class.check("ok\n---\n").last).to be(false)
+    expect(described_class.check("ok\r\n---\r\nok").first.size).to eq(2)
   end
 end

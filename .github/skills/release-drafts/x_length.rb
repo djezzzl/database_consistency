@@ -13,7 +13,7 @@ module XLength
   module_function
 
   def posts(text)
-    text.split(/^---[ \t]*$/, -1).map(&:strip)
+    text.split(/^---[ \t\r]*$/, -1).map(&:strip)
   end
 
   def weight(post)
