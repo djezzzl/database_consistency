@@ -16,6 +16,8 @@ RSpec.describe XLength, sqlite: true do
     expect(described_class.weight('日本')).to eq(4)
     expect(described_class.weight('👍🏽')).to eq(2)
     expect(described_class.weight('1️⃣')).to eq(2)
+    expect(described_class.weight('©️')).to eq(2)
+    expect(described_class.weight("漢\u0301")).to eq(3)
   end
 
   it 'rejects threads with an empty or overlong post' do
