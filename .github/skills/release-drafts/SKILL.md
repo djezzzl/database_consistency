@@ -14,8 +14,10 @@ Input: an optional version `X.Y.Z`. Without it, use the latest released version.
 
 1. Record `git status --short` as a baseline; the repository must look the same when you finish.
 2. Make sure tags and the default branch are present: `git fetch --tags --force origin master` (add `--unshallow` if
-   `git rev-parse --is-shallow-repository` prints `true`). If that fails, retry over HTTPS
-   (`https://github.com/djezzzl/database_consistency.git`); if it still fails, use local tags and say so.
+   `git rev-parse --is-shallow-repository` prints `true`). If that fails, retry over HTTPS with an explicit refspec
+   so `origin/master` is updated: `git fetch --tags --force https://github.com/djezzzl/database_consistency.git
+   master:refs/remotes/origin/master`. If it still fails, use local tags and `origin/master` as they are, and say
+   so in `sources.md`.
 3. With an argument, accept only `^[0-9]+\.[0-9]+\.[0-9]+$` and require tag `vX.Y.Z` to exist. Otherwise stop and
    say the version is not released.
 4. Without an argument, take `git tag --list 'v[0-9]*' --sort=-v:refname | head -1`.
