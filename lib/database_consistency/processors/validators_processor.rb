@@ -10,6 +10,8 @@ module DatabaseConsistency
       def check # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
         Helper.parent_models(configuration).flat_map do |model|
           DebugContext.with(model: model.name) do
+            Helper.load_schema(model)
+
             model.validators.flat_map do |validator|
               next unless validator.respond_to?(:attributes)
 

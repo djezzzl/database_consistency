@@ -1,5 +1,9 @@
 # Changelog
 
+### Unreleased
+
+- Load a model's schema before reading its validators in `ColumnPresenceChecker`, `NumericalityConstraintChecker`, `MissingUniqueIndexChecker` and `CaseSensitiveUniqueValidationChecker`. On models with `encrypts`, the first schema load adds length validators for the encrypted columns; when that happened while the validators were being iterated, the checkers failed with "can't add a new key into hash during iteration" (#255). Those length validators are now passed to the checkers too.
+
 ### [3.1.4] - 2026/12/8
 
 - Allow `--only-checkers=LIST` in a normal audit (without `--autofix`) to run only the listed checkers. Unknown names are rejected before anything runs, and a `Limited audit` notice (on stderr with `--format=json`, plus a `coverage` entry in the JSON document) makes the reduced coverage explicit. Without the option every enabled checker still runs, and the exit status is unchanged. `--only-checkers` cannot be combined with `--generate-todo`.

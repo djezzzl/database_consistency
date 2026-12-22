@@ -7,9 +7,11 @@ module DatabaseConsistency
       private
 
       # @return [Array<Hash>]
-      def check # rubocop:disable Metrics/MethodLength
+      def check # rubocop:disable Metrics/MethodLength, Metrics/AbcSize
         Helper.parent_models(configuration).flat_map do |model|
           DebugContext.with(model: model.name) do
+            Helper.load_schema(model)
+
             model._validators.flat_map do |attribute, validators|
               DebugContext.with(attribute: attribute) do
                 next unless attribute
