@@ -50,7 +50,8 @@ module DatabaseConsistency
           model.connection_pool.with_connection { |conn| conn.indexes(model.table_name) }.find do |another_index|
             next if index.name == another_index.name
 
-            another_index.unique && clause_equals?(another_index) && contain_index?(another_index)
+            another_index.unique && clause_equals?(another_index) && contain_index?(another_index) &&
+              !duplicate_to_keep?(another_index)
           end
       end
 
@@ -61,6 +62,11 @@ module DatabaseConsistency
       def contain_index?(another_index)
         another_index_columns = Helper.extract_index_columns(another_index.columns)
         (another_index_columns - index_columns).empty?
+      end
+
+      def duplicate_to_keep?(another_index)
+        index.name < another_index.name &&
+          index_columns.sort == Helper.extract_index_columns(another_index.columns).sort
       end
 
       def index_columns

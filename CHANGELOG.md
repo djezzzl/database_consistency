@@ -1,5 +1,9 @@
 # Changelog
 
+### Unreleased
+
+- Report only one of two indexes with the same columns in `RedundantIndexChecker` and `RedundantUniqueIndexChecker`. Each was reported as covered by the other, so autofix wrote migrations that removed both of them, including two unique indexes on the same columns in a different order.
+
 ### [3.1.4] - 2026/12/8
 
 - Allow `--only-checkers=LIST` in a normal audit (without `--autofix`) to run only the listed checkers. Unknown names are rejected before anything runs, and a `Limited audit` notice (on stderr with `--format=json`, plus a `coverage` entry in the JSON document) makes the reduced coverage explicit. Without the option every enabled checker still runs, and the exit status is unchanged. `--only-checkers` cannot be combined with `--generate-todo`.

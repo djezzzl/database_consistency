@@ -165,4 +165,77 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :post
         )
     end
   end
+
+  context 'when another index has the same columns in a different order and a name that comes first' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name second_name], name: 'another_index', unique: true
+        table.index %i[second_name first_name], name: 'index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantUniqueIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_unique_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'another_index'
+        )
+    end
+  end
+
+  context 'when another index has the same columns in a different order and a name that comes later' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name second_name], name: 'index', unique: true
+        table.index %i[second_name first_name], name: 'later_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantUniqueIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :ok,
+          error_slug: nil,
+          error_message: nil
+        )
+    end
+  end
+
+  context 'when another index is part of current and has a name that comes later' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name second_name], name: 'index', unique: true
+        table.index %i[first_name], name: 'later_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantUniqueIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_unique_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'later_index'
+        )
+    end
+  end
 end
