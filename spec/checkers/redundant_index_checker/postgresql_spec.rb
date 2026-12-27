@@ -135,7 +135,7 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
       define_database_with_entity do |table|
         table.string :first_name
         table.string :second_name
-        table.index %i[first_name], name: 'another_index'
+        table.index :first_name, name: 'another_index'
         table.index %i[first_name], name: 'index'
       end
     end
@@ -160,7 +160,7 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
       define_database_with_entity do |table|
         table.string :first_name
         table.string :second_name
-        table.index %i[first_name], name: 'index'
+        table.index :first_name, name: 'index'
         table.index %i[first_name], name: 'later_index'
       end
     end
@@ -183,7 +183,7 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
       define_database_with_entity do |table|
         table.string :first_name
         table.string :second_name
-        table.index %i[first_name], name: 'index'
+        table.index :first_name, name: 'index'
         table.index %i[first_name], name: 'later_index', unique: true
       end
     end
