@@ -57,8 +57,7 @@ module DatabaseConsistency
       end
 
       def covered_by?(another_index)
-        clause_equals?(another_index) && include_index_as_prefix?(index, another_index) &&
-          !duplicate_to_keep?(another_index)
+        clause_equals?(another_index) && include_index_as_prefix?(another_index) && outranks?(another_index)
       end
 
       def clause_equals?(another_index)
@@ -67,22 +66,24 @@ module DatabaseConsistency
 
       # Repeated columns add nothing to the key, so the covered index is compared without them.
       # The covering index keeps its real prefix: (a, a, b) does not cover (a, b).
-      def include_index_as_prefix?(covered, covering)
-        covered_columns = columns_of(covered)
-        covering_columns = columns_of(covering)
-        candidates = [covered_columns]
-        candidates << covered_columns.uniq if plain_keys?(covered, covering)
-        candidates.any? { |columns| columns == covering_columns.first(columns.size) }
+      def include_index_as_prefix?(another_index)
+        columns = columns_of(index)
+        another_columns = columns_of(another_index)
+        candidates = [columns]
+        candidates << columns.uniq if plain_keys?(index, another_index)
+        candidates.any? { |candidate| candidate == another_columns.first(candidate.size) }
       end
 
-      def duplicate_to_keep?(another_index)
-        !another_index.unique && index.name < another_index.name &&
-          comparable_columns(index, another_index) == comparable_columns(another_index, index) &&
-          include_index_as_prefix?(another_index, index)
+      # Non-unique indexes are reported only in favor of a higher-ranked one. A single ranking
+      # keeps one survivor among indexes that cover each other, so autofix never drops all of them.
+      def outranks?(another_index)
+        another_index.unique || (rank(another_index) <=> rank(index)).negative?
       end
 
-      def comparable_columns(definition, other)
-        plain_keys?(definition, other) ? columns_of(definition).uniq : columns_of(definition)
+      def rank(definition)
+        columns = columns_of(definition)
+        distinct_prefix = (0..columns.size).take_while { |size| columns.first(size).uniq.size == size }.last
+        [-columns.uniq.size, -distinct_prefix, -columns.size, definition.name]
       end
 
       def plain_keys?(*definitions)

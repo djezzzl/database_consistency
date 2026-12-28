@@ -36,8 +36,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
     )
 
     expect(reports).to contain_exactly(
-      have_attributes(status: :ok, index_name: 'first_index'),
-      have_attributes(status: :fail, index_name: 'second_index', covered_index_name: 'first_index')
+      have_attributes(status: :fail, index_name: 'first_index', covered_index_name: 'second_index'),
+      have_attributes(status: :ok, index_name: 'second_index')
     )
   end
 
@@ -73,5 +73,15 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
     )
 
     expect(reports.compact).to contain_exactly(have_attributes(status: :ok, index_name: 'repeated_index'))
+  end
+
+  it 'keeps one index when mixed sort orders make each index cover another' do
+    reports = reports_for_indexes(
+      'CREATE INDEX first_index ON entities (first_name)',
+      'CREATE INDEX second_index ON entities (first_name, first_name)',
+      'CREATE INDEX third_index ON entities (first_name DESC, first_name)'
+    )
+
+    expect(reports.count { |report| report.status == :ok }).to eq(1)
   end
 end
