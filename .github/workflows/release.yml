@@ -91,7 +91,7 @@ jobs:
       - name: Prepare release on master
         shell: bash
         run: |
-          stamped="^### \[$(printf '%s' "$VERSION" | sed 's/\./\\./g')\] - [0-9]{4}/[0-9]{2}/[0-9]{2}$"
+          stamped="^### \[$(printf '%s' "$VERSION" | sed 's/\./\\./g')\] - [0-9]{4}/[0-9]{1,2}/[0-9]{1,2}$"
           unreleased='^### (Unreleased|\[Unreleased\])$'
           if grep -Eq "$stamped" CHANGELOG.md; then
             echo "Changelog already stamped for $VERSION."
