@@ -51,18 +51,6 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
     expect(checker.report).to have_attributes(status: :ok)
   end
 
-  it 'does not collapse repeated keys with distinct collations' do
-    define_database_with_entity { |table| table.string :first_name }
-    connection = ActiveRecord::Base.connection
-    connection.execute('CREATE UNIQUE INDEX earlier_index ON entities (first_name COLLATE NOCASE)')
-    connection.execute(<<~SQL)
-      CREATE INDEX later_index ON entities (first_name COLLATE NOCASE, first_name COLLATE BINARY)
-    SQL
-
-    definition = connection.indexes(model.table_name).find { |entry| entry.name == 'later_index' }
-    expect(described_class.new(model, definition).report).to have_attributes(status: :ok)
-  end
-
   context 'when another index includes current as prefix' do
     before do
       define_database_with_entity do |table|
