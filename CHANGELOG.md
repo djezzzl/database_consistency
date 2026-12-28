@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-- Load a model's schema before reading its validators in `ColumnPresenceChecker`, `NumericalityConstraintChecker`, `MissingUniqueIndexChecker` and `CaseSensitiveUniqueValidationChecker`. On models with `encrypts`, the first schema load adds length validators for the encrypted columns; when that happened while the validators were being iterated, the checkers failed with "can't add a new key into hash during iteration" (#255). Those length validators are now passed to the checkers too.
+- Load a model's schema before reading its validators. Since ActiveRecord 7.0, the first schema load of a model with `encrypts` adds a length validator for each encrypted column with a limit (unless `validate_column_size` is disabled). `ColumnPresenceChecker` and `NumericalityConstraintChecker` failed with "can't add a new key into hash during iteration" when that happened mid-iteration (#255), and `MissingUniqueIndexChecker` and `CaseSensitiveUniqueValidationChecker` could miss those validators. All four checkers now see them.
 
 ### [3.1.4] - 2026/12/8
 
