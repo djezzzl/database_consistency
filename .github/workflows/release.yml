@@ -4,56 +4,120 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to release (e.g. 2.1.4)'
+        description: 'Version to release (e.g. 3.1.5)'
         required: true
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    if: github.actor == 'djezzzl'
+    if: github.actor == 'djezzzl' && github.triggering_actor == 'djezzzl'
     permissions:
       contents: write
+      id-token: write
+    env:
+      VERSION: ${{ inputs.version }}
 
     steps:
-      - uses: actions/checkout@v3
+      - name: Validate release request
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/master ]]; then
+            echo "::error::Release must be dispatched from master."
+            exit 1
+          fi
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Expected a version in X.Y.Z format (e.g. 3.1.5)."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          # A queued or retried run must see any releases made since dispatch.
+          ref: master
+          fetch-depth: 0
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.2'
+          ruby-version: '3.3'
           bundler-cache: true
 
-      - name: Install dependencies
-        run: bundle install
-
-      - name: Validate version format
+      - name: Check release state
+        id: state
+        shell: bash
         run: |
-          if ! echo "${{ github.event.inputs.version }}" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "Invalid version format: ${{ github.event.inputs.version }}. Expected semver (e.g. 1.2.3)"
+          ruby -r ./lib/database_consistency/version -e '
+            requested = Gem::Version.new(ENV.fetch("VERSION"))
+            current = Gem::Version.new(DatabaseConsistency::VERSION)
+            abort "::error::Version #{requested} is lower than the current version #{current}." if requested < current
+          '
+
+          tag="refs/tags/v$VERSION"
+          if git show-ref --verify --quiet "$tag"; then
+            if ! git merge-base --is-ancestor "$tag" HEAD; then
+              echo "::error::Tag v$VERSION is not on master's history."
+              exit 1
+            fi
+            if ! git show "$tag:lib/database_consistency/version.rb" | grep -Fx "  VERSION = '$VERSION'"; then
+              echo "::error::Tag v$VERSION does not contain the requested gem version."
+              exit 1
+            fi
+            echo 'tag_exists=true' >> "$GITHUB_OUTPUT"
+          fi
+
+          status=$(curl --silent --show-error --retry 3 --max-time 20 --output /dev/null \
+            --write-out '%{http_code}' \
+            "https://rubygems.org/api/v2/rubygems/database_consistency/versions/$VERSION.json")
+          case "$status" in
+            200)
+              echo "Version $VERSION is already on RubyGems; skipping publication."
+              echo 'published=true' >> "$GITHUB_OUTPUT"
+              ;;
+            404) echo 'published=false' >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::Could not check the gem version on RubyGems (HTTP $status)."
+              exit 1
+              ;;
+          esac
+
+      - name: Run RuboCop
+        run: bundle exec rubocop
+
+      - name: Prepare release on master
+        shell: bash
+        run: |
+          stamped="^### \[$(printf '%s' "$VERSION" | sed 's/\./\\./g')\] - [0-9]{4}/[0-9]{2}/[0-9]{2}$"
+          unreleased='^### (Unreleased|\[Unreleased\])$'
+          if grep -Eq "$stamped" CHANGELOG.md; then
+            echo "Changelog already stamped for $VERSION."
+          elif grep -Eq "$unreleased" CHANGELOG.md; then
+            sed -Ei "s@$unreleased@### [$VERSION] - $(date -u +%Y/%m/%d)@" CHANGELOG.md
+          else
+            echo "::error::No Unreleased section or dated heading for $VERSION in CHANGELOG.md."
             exit 1
           fi
 
-      - name: Bump version
-        run: |
-          sed -i "s/VERSION = '.*'/VERSION = '${{ github.event.inputs.version }}'/" lib/database_consistency/version.rb
-
-      - name: Update changelog
-        env:
-          VERSION: ${{ github.event.inputs.version }}
-        run: |
-          DATE=$(date +%Y/%m/%d)
-          sed -i.bak -e "s|^### \[Unreleased\]|### [$VERSION] - $DATE|" CHANGELOG.md
-          rm -f CHANGELOG.md.bak
-
-      - name: Commit version bump
-        run: |
-          git config user.name "Evgenii Demin"
-          git config user.email "lawliet.djez@gmail.com"
+          sed -i "s/^  VERSION = '.*'$/  VERSION = '$VERSION'/" lib/database_consistency/version.rb
           git add lib/database_consistency/version.rb CHANGELOG.md
-          git commit -m "Release v${{ github.event.inputs.version }}"
-          git push origin HEAD
+          if git diff --cached --quiet; then
+            echo "Release v$VERSION is already prepared on master."
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Release v$VERSION"
+            git push origin HEAD:refs/heads/master
+          fi
+
+      - name: Use existing release tag
+        if: steps.state.outputs.published == 'false' && steps.state.outputs.tag_exists == 'true'
+        shell: bash
+        run: git switch --detach "refs/tags/v$VERSION"
 
       - name: Release gem
-        env:
-          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
-        run: bundle exec rake release
+        if: steps.state.outputs.published == 'false'
+        uses: rubygems/release-gem@v1
