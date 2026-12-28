@@ -55,6 +55,14 @@ module DatabaseConsistency
       false
     end
 
+    # Loads the model's schema before its validators are read.
+    #   The first schema load can add validators: since ActiveRecord 7.0 it adds a length validator for every
+    #   encrypted (`encrypts`) column with a limit. Loading it up front keeps `_validators` from changing while
+    #   it is iterated ("can't add a new key into hash during iteration") and lets the checkers see those validators.
+    def load_schema(model)
+      model.connection_pool.with_connection { model.columns }
+    end
+
     # Return list of not inherited models
     def parent_models(configuration)
       models(configuration).group_by(&:table_name).each_value.flat_map do |models|
