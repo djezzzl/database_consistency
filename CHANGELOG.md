@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-- Report only one of two indexes with the same columns in `RedundantIndexChecker` and `RedundantUniqueIndexChecker`. Each was reported as covered by the other, so autofix wrote migrations that removed both of them, including two unique indexes on the same columns in a different order.
+- Report only one of two indexes with the same columns in `RedundantIndexChecker` and `RedundantUniqueIndexChecker`. Each was reported as covered by the other, so autofix wrote migrations that removed both of them. For unique indexes, this also applies when the same columns appear in a different order or are repeated.
 
 ### [3.1.4] - 2026/12/8
 

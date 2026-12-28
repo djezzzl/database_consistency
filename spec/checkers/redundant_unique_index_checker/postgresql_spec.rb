@@ -214,6 +214,25 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :post
     end
   end
 
+  context 'when equivalent unique indexes differ only by repeated columns' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.index %i[first_name], name: 'index', unique: true
+      end
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX later_index ON entities (first_name, first_name)')
+    end
+
+    it 'reports only the later index as redundant' do
+      indexes = ActiveRecord::Base.connection.indexes(model.table_name)
+      reports = indexes.map { |definition| described_class.new(model, definition).report }
+
+      expect(reports.select { |report| report.status == :fail }).to contain_exactly(
+        have_attributes(index_name: 'later_index', covered_index_name: 'index')
+      )
+    end
+  end
+
   context 'when another index is part of current and has a name that comes later' do
     before do
       define_database_with_entity do |table|

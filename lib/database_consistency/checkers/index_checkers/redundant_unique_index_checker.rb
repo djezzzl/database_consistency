@@ -66,7 +66,7 @@ module DatabaseConsistency
 
       def duplicate_to_keep?(another_index)
         index.name < another_index.name &&
-          index_columns.sort == Helper.extract_index_columns(another_index.columns).sort
+          index_columns.uniq.sort == Helper.extract_index_columns(another_index.columns).uniq.sort
       end
 
       def index_columns
