@@ -77,7 +77,7 @@ module DatabaseConsistency
       # Non-unique indexes are reported only in favor of a higher-ranked one. A single ranking
       # keeps one survivor among indexes that cover each other, so autofix never drops all of them.
       def outranks?(another_index)
-        another_index.unique || (rank(another_index) <=> rank(index)).negative?
+        another_index.unique || (rank(another_index) <=> rank(index)).to_i.negative?
       end
 
       def rank(definition)
