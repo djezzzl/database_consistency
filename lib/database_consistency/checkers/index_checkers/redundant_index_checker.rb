@@ -83,7 +83,7 @@ module DatabaseConsistency
       def rank(definition)
         columns = columns_of(definition)
         distinct_prefix = (0..columns.size).take_while { |size| columns.first(size).uniq.size == size }.last
-        [-columns.uniq.size, -distinct_prefix, -columns.size, definition.name]
+        [-columns.uniq.size, -distinct_prefix, columns.size, definition.name]
       end
 
       # Without the opclasses reader (ActiveRecord < 5.2), key options are unknown, so nothing is deduplicated.

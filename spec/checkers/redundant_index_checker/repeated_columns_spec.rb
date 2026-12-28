@@ -44,8 +44,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
     )
 
     expect(reports).to contain_exactly(
-      have_attributes(status: :fail, index_name: 'first_index', covered_index_name: 'second_index'),
-      have_attributes(status: :ok, index_name: 'second_index')
+      have_attributes(status: :ok, index_name: 'first_index'),
+      have_attributes(status: :fail, index_name: 'second_index', covered_index_name: 'first_index')
     )
   end
 
@@ -59,8 +59,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
     )
 
     expect(reports).to contain_exactly(
-      have_attributes(status: :ok, index_name: 'first_index'),
-      have_attributes(status: :fail, index_name: 'second_index'),
+      have_attributes(status: :fail, index_name: 'first_index', covered_index_name: 'second_index'),
+      have_attributes(status: :ok, index_name: 'second_index'),
       have_attributes(status: :fail, index_name: 'third_index')
     )
   end
