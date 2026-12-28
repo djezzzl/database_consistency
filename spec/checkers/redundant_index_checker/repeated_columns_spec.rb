@@ -1,0 +1,77 @@
+# frozen_string_literal: true
+
+RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :postgresql do
+  let(:model) { define_class }
+
+  before do
+    define_database_with_entity do |table|
+      table.string :first_name
+      table.string :second_name
+      table.string :third_name
+    end
+  end
+
+  def reports_for_indexes(*statements)
+    connection = ActiveRecord::Base.connection
+    statements.each { |statement| connection.execute(statement) }
+    connection.indexes(model.table_name).map { |index| described_class.new(model, index).report }
+  end
+
+  it 'reports the repeated non-unique index but not the covering unique index' do
+    reports = reports_for_indexes(
+      'CREATE INDEX repeated_index ON entities (first_name, first_name)',
+      'CREATE UNIQUE INDEX unique_index ON entities (first_name)'
+    )
+
+    expect(reports).to contain_exactly(
+      have_attributes(status: :fail, index_name: 'repeated_index', covered_index_name: 'unique_index'),
+      nil
+    )
+  end
+
+  it 'keeps one of two equivalent non-unique indexes' do
+    reports = reports_for_indexes(
+      'CREATE INDEX first_index ON entities (first_name)',
+      'CREATE INDEX second_index ON entities (first_name, first_name)'
+    )
+
+    expect(reports).to contain_exactly(
+      have_attributes(status: :ok, index_name: 'first_index'),
+      have_attributes(status: :fail, index_name: 'second_index', covered_index_name: 'first_index')
+    )
+  end
+
+  it 'keeps one of three equivalent non-unique indexes' do
+    reports = reports_for_indexes(
+      'CREATE INDEX first_index ON entities (first_name, second_name, first_name)',
+      'CREATE INDEX second_index ON entities (first_name, second_name)',
+      'CREATE INDEX third_index ON entities (first_name, first_name, second_name)'
+    )
+
+    expect(reports).to contain_exactly(
+      have_attributes(status: :ok, index_name: 'first_index'),
+      have_attributes(status: :fail, index_name: 'second_index'),
+      have_attributes(status: :fail, index_name: 'third_index')
+    )
+  end
+
+  it 'preserves the first occurrence order when comparing prefixes' do
+    reports = reports_for_indexes(
+      'CREATE INDEX repeated_index ON entities (second_name, first_name, second_name)',
+      'CREATE UNIQUE INDEX covering_index ON entities (second_name, second_name, first_name, third_name)'
+    )
+
+    expect(reports.compact).to contain_exactly(
+      have_attributes(status: :fail, index_name: 'repeated_index', covered_index_name: 'covering_index')
+    )
+  end
+
+  it 'does not treat a different column order as a matching prefix' do
+    reports = reports_for_indexes(
+      'CREATE INDEX repeated_index ON entities (second_name, first_name, second_name)',
+      'CREATE UNIQUE INDEX reversed_index ON entities (first_name, second_name, third_name)'
+    )
+
+    expect(reports.compact).to contain_exactly(have_attributes(status: :ok, index_name: 'repeated_index'))
+  end
+end

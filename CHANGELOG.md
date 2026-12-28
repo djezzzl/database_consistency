@@ -2,6 +2,7 @@
 
 ### Unreleased
 
+- Detect redundant non-unique indexes with repeated columns without removing every equivalent index during autofix (#346).
 - Load a model's schema before reading its validators. Since ActiveRecord 7.0, the first schema load of a model with `encrypts` adds a length validator for each encrypted column with a limit (unless `validate_column_size` is disabled). `ColumnPresenceChecker` and `NumericalityConstraintChecker` failed with "can't add a new key into hash during iteration" when that happened mid-iteration (#255), and `MissingUniqueIndexChecker` and `CaseSensitiveUniqueValidationChecker` could miss those validators. All four checkers now see them.
 - Report only one of two indexes with the same columns in `RedundantIndexChecker` and `RedundantUniqueIndexChecker`. Each was reported as covered by the other, so autofix wrote migrations that removed both of them. For unique indexes, this also applies when the same columns appear in a different order or are repeated.
 

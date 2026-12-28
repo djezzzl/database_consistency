@@ -55,26 +55,32 @@ module DatabaseConsistency
       end
 
       def covered_by?(another_index)
-        clause_equals?(another_index) && include_index_as_prefix?(another_index) &&
-          !duplicate_to_keep?(another_index)
+        return false unless clause_equals?(another_index)
+
+        another_index_columns = comparison_columns(another_index)
+        include_index_as_prefix?(another_index_columns) && !duplicate_to_keep?(another_index, another_index_columns)
       end
 
       def clause_equals?(another_index)
         another_index.where == index.where
       end
 
-      def include_index_as_prefix?(another_index)
-        another_index_columns = Helper.extract_index_columns(another_index.columns)
+      def include_index_as_prefix?(another_index_columns)
         index_columns == another_index_columns.first(index_columns.size)
       end
 
-      def duplicate_to_keep?(another_index)
-        !another_index.unique && index.name < another_index.name &&
-          index_columns == Helper.extract_index_columns(another_index.columns)
+      def duplicate_to_keep?(another_index, another_index_columns)
+        !another_index.unique && index.name < another_index.name && index_columns == another_index_columns
       end
 
       def index_columns
-        @index_columns ||= Helper.extract_index_columns(index.columns)
+        @index_columns ||= comparison_columns(index)
+      end
+
+      def comparison_columns(definition)
+        columns = definition.columns
+        # A SQL expression string can contain commas within a single index key.
+        columns.is_a?(Array) ? columns.uniq : Helper.extract_index_columns(columns)
       end
     end
   end
