@@ -50,8 +50,13 @@ module DatabaseConsistency
           model.connection_pool.with_connection { |conn| conn.indexes(model.table_name) }.find do |another_index|
             next if index.name == another_index.name || !Helper.btree_index?(another_index)
 
-            clause_equals?(another_index) && include_index_as_prefix?(another_index)
+            covered_by?(another_index)
           end
+      end
+
+      def covered_by?(another_index)
+        clause_equals?(another_index) && include_index_as_prefix?(another_index) &&
+          !duplicate_to_keep?(another_index)
       end
 
       def clause_equals?(another_index)
@@ -61,6 +66,11 @@ module DatabaseConsistency
       def include_index_as_prefix?(another_index)
         another_index_columns = Helper.extract_index_columns(another_index.columns)
         index_columns == another_index_columns.first(index_columns.size)
+      end
+
+      def duplicate_to_keep?(another_index)
+        !another_index.unique && index.name < another_index.name &&
+          index_columns == Helper.extract_index_columns(another_index.columns)
       end
 
       def index_columns
