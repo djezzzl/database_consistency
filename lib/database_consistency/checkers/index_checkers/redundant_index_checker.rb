@@ -128,6 +128,7 @@ module DatabaseConsistency
           CROSS JOIN generate_series(0, #{key_count - 1}) AS keys(pos)
           WHERE idx.indrelid = #{connection.quote(connection.quote_table_name(model.table_name))}::regclass
             AND cls.relname = #{connection.quote(definition.name)}
+            AND idx.indnatts = #{key_count} AND idx.indclass[pos] <> 0
           ORDER BY pos
         SQL
 

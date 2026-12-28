@@ -31,6 +31,33 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
     expect(described_class.new(model, definition).report).to have_attributes(status: :ok)
   end
 
+  it 'does not collapse repeated keys with distinct operator classes' do
+    define_database_with_entity do |table|
+      table.text :first_name
+      table.index :first_name, name: 'earlier_index', unique: true
+    end
+    connection = ActiveRecord::Base.connection
+    connection.execute('CREATE INDEX later_index ON entities (first_name text_pattern_ops, first_name)')
+
+    definition = connection.indexes(model.table_name).find { |entry| entry.name == 'later_index' }
+    expect(described_class.new(model, definition).report).to have_attributes(status: :ok)
+  end
+
+  it 'retains a repeated-key index with an included column' do
+    connection = ActiveRecord::Base.connection
+    skip 'PostgreSQL 11+ supports included columns' if connection.select_value('SHOW server_version_num').to_i < 110_000
+
+    define_database_with_entity do |table|
+      table.string :first_name
+      table.string :second_name
+      table.index :first_name, name: 'earlier_index', unique: true
+    end
+    connection.execute('CREATE INDEX later_index ON entities (first_name, first_name) INCLUDE (second_name)')
+
+    definition = connection.indexes(model.table_name).find { |entry| entry.name == 'later_index' }
+    expect(described_class.new(model, definition).report).to have_attributes(status: :ok)
+  end
+
   context "when index isn't btree type" do
     before do
       define_database_with_entity do |table|
