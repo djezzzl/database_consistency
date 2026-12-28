@@ -165,4 +165,96 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqli
         )
     end
   end
+
+  context 'when another index has the same columns in a different order and a name that comes first' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name second_name], name: 'another_index', unique: true
+        table.index %i[second_name first_name], name: 'index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantUniqueIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_unique_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'another_index'
+        )
+    end
+  end
+
+  context 'when another index has the same columns in a different order and a name that comes later' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name second_name], name: 'index', unique: true
+        table.index %i[second_name first_name], name: 'later_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantUniqueIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :ok,
+          error_slug: nil,
+          error_message: nil
+        )
+    end
+  end
+
+  context 'when equivalent unique indexes differ only by repeated columns' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.index %i[first_name], name: 'index', unique: true
+      end
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX later_index ON entities (first_name, first_name)')
+    end
+
+    it 'reports only the later index as redundant' do
+      indexes = ActiveRecord::Base.connection.indexes(model.table_name)
+      reports = indexes.map { |definition| described_class.new(model, definition).report }
+
+      expect(reports.select { |report| report.status == :fail }).to contain_exactly(
+        have_attributes(index_name: 'later_index', covered_index_name: 'index')
+      )
+    end
+  end
+
+  context 'when another index is part of current and has a name that comes later' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name second_name], name: 'index', unique: true
+        table.index %i[first_name], name: 'later_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantUniqueIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_unique_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'later_index'
+        )
+    end
+  end
 end
