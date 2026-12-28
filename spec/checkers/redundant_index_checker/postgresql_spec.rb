@@ -6,6 +6,19 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
   let(:model) { define_class }
   let(:index) { ActiveRecord::Base.connection.indexes(model.table_name).find { |index| index.name == 'index' } }
 
+  it 'ignores repeated columns in the covering prefix' do
+    define_database_with_entity do |table|
+      table.string :first_name
+      table.string :second_name
+      table.index %i[first_name second_name], name: 'index'
+    end
+    ActiveRecord::Base.connection.execute(
+      'CREATE UNIQUE INDEX covering_index ON entities (first_name, first_name, second_name)'
+    )
+
+    expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'covering_index')
+  end
+
   context "when index isn't btree type" do
     before do
       define_database_with_entity do |table|

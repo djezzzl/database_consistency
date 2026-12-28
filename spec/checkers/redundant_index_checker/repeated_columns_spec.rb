@@ -58,7 +58,7 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
   it 'preserves the first occurrence order when comparing prefixes' do
     reports = reports_for_indexes(
       'CREATE INDEX repeated_index ON entities (second_name, first_name, second_name)',
-      'CREATE UNIQUE INDEX covering_index ON entities (second_name, second_name, first_name, third_name)'
+      'CREATE UNIQUE INDEX covering_index ON entities (second_name, first_name, third_name, third_name)'
     )
 
     expect(reports.compact).to contain_exactly(
