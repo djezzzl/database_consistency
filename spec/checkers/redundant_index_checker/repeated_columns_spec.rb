@@ -11,6 +11,12 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
     end
   end
 
+  def skip_without_deduplication
+    return if ActiveRecord::ConnectionAdapters::IndexDefinition.method_defined?(:opclasses)
+
+    skip 'Repeated columns are deduplicated only when ActiveRecord exposes operator classes (5.2+)'
+  end
+
   def reports_for_indexes(*statements)
     connection = ActiveRecord::Base.connection
     statements.each { |statement| connection.execute(statement) }
@@ -18,6 +24,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
   end
 
   it 'reports the repeated non-unique index but not the covering unique index' do
+    skip_without_deduplication
+
     reports = reports_for_indexes(
       'CREATE INDEX repeated_index ON entities (first_name, first_name)',
       'CREATE UNIQUE INDEX unique_index ON entities (first_name)'
@@ -42,6 +50,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
   end
 
   it 'keeps one of three equivalent non-unique indexes' do
+    skip_without_deduplication
+
     reports = reports_for_indexes(
       'CREATE INDEX first_index ON entities (first_name, second_name, first_name)',
       'CREATE INDEX second_index ON entities (first_name, second_name)',
@@ -56,6 +66,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
   end
 
   it 'preserves the first occurrence order when comparing prefixes' do
+    skip_without_deduplication
+
     reports = reports_for_indexes(
       'CREATE INDEX repeated_index ON entities (second_name, first_name, second_name)',
       'CREATE UNIQUE INDEX covering_index ON entities (second_name, first_name, third_name, third_name)'
