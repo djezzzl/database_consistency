@@ -24,8 +24,6 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
   end
 
   it 'does not collapse repeated keys with distinct operator classes' do
-    skip 'ActiveRecord exposes operator classes since 5.2' unless index_definition_supports?(:opclasses)
-
     define_database_with_entity do |table|
       table.text :first_name
       table.index :first_name, name: 'earlier_index', unique: true

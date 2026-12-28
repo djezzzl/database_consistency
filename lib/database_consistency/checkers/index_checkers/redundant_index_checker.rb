@@ -86,11 +86,17 @@ module DatabaseConsistency
         [-columns.uniq.size, -distinct_prefix, -columns.size, definition.name]
       end
 
+      # Without the opclasses reader (ActiveRecord < 5.2), key options are unknown, so nothing is deduplicated.
       def plain_keys?(*definitions)
         definitions.all? do |definition|
-          definition.columns.is_a?(Array) && !definition.columns.include?(nil) && PLAIN_KEY_OPTIONS.none? do |option|
-            definition.respond_to?(option) && definition.public_send(option).present?
-          end
+          columns = definition.columns
+          columns.is_a?(Array) && !columns.include?(nil) && default_key_options?(definition)
+        end
+      end
+
+      def default_key_options?(definition)
+        definition.respond_to?(:opclasses) && PLAIN_KEY_OPTIONS.none? do |option|
+          definition.respond_to?(option) && definition.public_send(option).present?
         end
       end
 
