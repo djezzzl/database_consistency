@@ -188,6 +188,8 @@ You're an organization that wants to support the project with a monthly donation
 This project is intended to be a safe, welcoming space for collaboration, and contributors are expected
 to adhere to the [Contributor Covenant](http://contributor-covenant.org) code of conduct.
 
+[Development and release instructions](docs/wiki/development.md)
+
 ### Contributors
 
 <img src="https://opencollective.com/database_consistency/contributors.svg?width=890&button=false" />
