@@ -19,6 +19,25 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
     expect(checker.report).to have_attributes(status: :ok)
   end
 
+  it 'does not treat unnamed expression keys from older adapters as repeated columns' do
+    define_database_with_entity do |table|
+      table.string :first_name
+      table.string :second_name
+      table.string :third_name
+    end
+    connection = ActiveRecord::Base.connection
+    connection.execute('CREATE INDEX "index" ON entities (lower(first_name), lower(second_name))')
+    connection.execute('CREATE UNIQUE INDEX another_index ON entities (lower(third_name))')
+    definition = ActiveRecord::ConnectionAdapters::IndexDefinition
+    indexes = [
+      definition.new('entities', 'index', false, [nil, nil]),
+      definition.new('entities', 'another_index', true, [nil])
+    ]
+
+    allow(connection).to receive(:indexes).with(model.table_name).and_return(indexes)
+    expect(checker.report).to have_attributes(status: :ok)
+  end
+
   it 'retains a plain index when a repeated key interrupts the covering prefix' do
     define_database_with_entity do |table|
       table.string :first_name

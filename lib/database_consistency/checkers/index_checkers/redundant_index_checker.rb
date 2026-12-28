@@ -11,6 +11,20 @@ module DatabaseConsistency
         :index_name
       )
 
+      IndexKeys = Struct.new(:raw, :normalized) do
+        def covers?(other)
+          # A repeated key in the covering index can interrupt an otherwise usable prefix.
+          prefix?(other.raw) || prefix?(other.normalized)
+        end
+
+        private
+
+        def prefix?(columns)
+          columns == raw.first(columns.size)
+        end
+      end
+      private_constant :IndexKeys
+
       private
 
       # We skip check when:
@@ -57,50 +71,47 @@ module DatabaseConsistency
 
       def covered_by?(another_index, connection)
         return false unless clause_equals?(another_index)
-        if sqlite_repeated_columns?(another_index, connection)
-          return covered_by_sqlite_index?(another_index, connection)
-        end
 
-        columns = @index_columns ||= comparison_columns(index, connection)
-        other_columns = comparison_columns(another_index, connection)
-        prefix?(columns, other_columns) && !duplicate_to_keep?(another_index, columns, other_columns)
+        keys, other_keys = comparison_keys(another_index, connection)
+        keys && other_keys&.covers?(keys) && !duplicate_to_keep?(another_index, keys, other_keys)
       end
 
       def clause_equals?(another_index)
         another_index.where == index.where
       end
 
-      def prefix?(columns, covering_columns)
-        columns == covering_columns.first(columns.size)
+      def duplicate_to_keep?(another_index, keys, other_keys)
+        !another_index.unique && index.name < another_index.name &&
+          keys.normalized == other_keys.normalized && keys.covers?(other_keys)
       end
 
-      def duplicate_to_keep?(another_index, columns, other_columns)
-        !another_index.unique && index.name < another_index.name && columns == other_columns
+      def comparison_keys(another_index, connection)
+        if repeated_columns?(another_index)
+          [@index_keys ||= normalized_keys(index, connection), normalized_keys(another_index, connection)]
+        else
+          [@raw_index_keys ||= raw_keys(index), raw_keys(another_index)]
+        end
       end
 
-      def sqlite_repeated_columns?(another_index, connection)
-        return false unless connection.adapter_name == 'SQLite'
-
+      def repeated_columns?(another_index)
         columns = [index.columns, another_index.columns]
         columns.all?(Array) && columns.any? { |keys| keys.uniq.size < keys.size }
       end
 
-      def covered_by_sqlite_index?(another_index, connection)
-        keys = @sqlite_keys ||= sqlite_index_keys(index, connection)
-        other_keys = sqlite_index_keys(another_index, connection)
-        return false unless keys && other_keys && sqlite_prefix?(keys, other_keys)
+      def normalized_keys(definition, connection)
+        return if definition.columns.include?(nil)
 
-        !sqlite_duplicate_to_keep?(another_index, keys, other_keys)
+        keys = if connection.adapter_name == 'SQLite'
+                 sqlite_index_keys(definition, connection)
+               elsif Helper::POSTGRESQL_ADAPTERS.include?(connection.adapter_name.downcase)
+                 postgresql_index_keys(definition, connection)
+               end
+        IndexKeys.new(keys, keys.uniq) if keys
       end
 
-      def sqlite_duplicate_to_keep?(another_index, keys, other_keys)
-        !another_index.unique && index.name < another_index.name &&
-          keys.uniq == other_keys.uniq && sqlite_prefix?(other_keys, keys)
-      end
-
-      def sqlite_prefix?(keys, covering_keys)
-        # SQLite's query planner uses the covering index's actual key order.
-        prefix?(keys, covering_keys) || prefix?(keys.uniq, covering_keys)
+      def raw_keys(definition)
+        columns = Helper.extract_index_columns(definition.columns)
+        IndexKeys.new(columns, columns)
       end
 
       def sqlite_index_keys(definition, connection)
@@ -109,11 +120,18 @@ module DatabaseConsistency
         keys if keys.map(&:first) == definition.columns
       end
 
-      def comparison_columns(definition, connection)
-        columns = definition.columns
-        return columns.uniq if columns.is_a?(Array) && connection.adapter_name != 'SQLite'
+      def postgresql_index_keys(definition, connection)
+        key_count = definition.columns.size
+        rows = connection.select_rows(<<~SQL)
+          SELECT idx.indkey[pos], idx.indcollation[pos], idx.indclass[pos], idx.indoption[pos]
+          FROM pg_catalog.pg_index idx JOIN pg_catalog.pg_class cls ON cls.oid = idx.indexrelid
+          CROSS JOIN generate_series(0, #{key_count - 1}) AS keys(pos)
+          WHERE idx.indrelid = #{connection.quote(connection.quote_table_name(model.table_name))}::regclass
+            AND cls.relname = #{connection.quote(definition.name)}
+          ORDER BY pos
+        SQL
 
-        Helper.extract_index_columns(columns)
+        rows if rows.size == key_count && rows.all? { |key| key.first.to_i.positive? }
       end
     end
   end

@@ -6,7 +6,7 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
   let(:model) { define_class }
   let(:index) { ActiveRecord::Base.connection.indexes(model.table_name).find { |index| index.name == 'index' } }
 
-  it 'ignores repeated columns in the covering prefix' do
+  it 'retains a plain index when a repeated key interrupts the covering prefix' do
     define_database_with_entity do |table|
       table.string :first_name
       table.string :second_name
@@ -16,7 +16,19 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :postgresql
       'CREATE UNIQUE INDEX covering_index ON entities (first_name, first_name, second_name)'
     )
 
-    expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'covering_index')
+    expect(checker.report).to have_attributes(status: :ok)
+  end
+
+  it 'does not collapse repeated keys with distinct collations' do
+    define_database_with_entity { |table| table.string :first_name }
+    connection = ActiveRecord::Base.connection
+    connection.execute('CREATE UNIQUE INDEX earlier_index ON entities (first_name COLLATE "C")')
+    connection.execute(<<~SQL)
+      CREATE INDEX later_index ON entities (first_name COLLATE "C", first_name COLLATE "POSIX")
+    SQL
+
+    definition = connection.indexes(model.table_name).find { |entry| entry.name == 'later_index' }
+    expect(described_class.new(model, definition).report).to have_attributes(status: :ok)
   end
 
   context "when index isn't btree type" do
