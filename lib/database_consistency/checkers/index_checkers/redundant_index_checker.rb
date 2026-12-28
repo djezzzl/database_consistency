@@ -74,10 +74,17 @@ module DatabaseConsistency
         candidates.any? { |candidate| candidate == another_columns.first(candidate.size) }
       end
 
-      # Non-unique indexes are reported only in favor of a higher-ranked one. A single ranking
-      # keeps one survivor among indexes that cover each other, so autofix never drops all of them.
+      # A non-unique index is reported in favor of a unique one, a longer index it is a one-way raw prefix of,
+      # or a higher-ranked one. This keeps one survivor among indexes that cover each other.
       def outranks?(another_index)
-        another_index.unique || (rank(another_index) <=> rank(index)).to_i.negative?
+        another_index.unique || extends?(another_index) || (rank(another_index) <=> rank(index)).to_i.negative?
+      end
+
+      def extends?(another_index)
+        columns = columns_of(index)
+        another_columns = columns_of(another_index)
+        columns.size < another_columns.size && columns == another_columns.first(columns.size) &&
+          another_columns.uniq != columns.first(another_columns.uniq.size)
       end
 
       def rank(definition)

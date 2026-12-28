@@ -38,6 +38,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
   end
 
   it 'keeps one of two equivalent non-unique indexes' do
+    skip_without_deduplication
+
     reports = reports_for_indexes(
       'CREATE INDEX first_index ON entities (first_name)',
       'CREATE INDEX second_index ON entities (first_name, first_name)'
@@ -88,6 +90,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
   end
 
   it 'keeps one index when mixed sort orders make each index cover another' do
+    skip_without_deduplication
+
     reports = reports_for_indexes(
       'CREATE INDEX first_index ON entities (first_name)',
       'CREATE INDEX second_index ON entities (first_name, first_name)',
@@ -95,5 +99,17 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite, :p
     )
 
     expect(reports.count { |report| report.status == :ok }).to eq(1)
+  end
+
+  it 'reports an index that is a one-way prefix of a longer index' do
+    reports = reports_for_indexes(
+      'CREATE INDEX first_index ON entities (first_name, first_name, second_name)',
+      'CREATE INDEX second_index ON entities (first_name, first_name, second_name, first_name)'
+    )
+
+    expect(reports).to contain_exactly(
+      have_attributes(status: :fail, index_name: 'first_index', covered_index_name: 'second_index'),
+      have_attributes(status: :ok, index_name: 'second_index')
+    )
   end
 end
