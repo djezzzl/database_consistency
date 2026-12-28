@@ -7,19 +7,15 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
   let(:index) { ActiveRecord::Base.connection.indexes(model.table_name).find { |index| index.name == 'index' } }
 
   it 'does not deduplicate arguments within an index expression' do
-    define_database_with_entity do |table|
-      table.string :first_name
-      table.string :second_name
-      table.string :third_name
-    end
-    connection = ActiveRecord::Base.connection
-    connection.execute <<~SQL
-      CREATE INDEX "index" ON entities (printf('%s%s%s', first_name, second_name, second_name, third_name))
-    SQL
-    connection.execute <<~SQL
-      CREATE UNIQUE INDEX another_index ON entities (printf('%s%s%s', first_name, second_name, third_name))
-    SQL
+    definition = ActiveRecord::ConnectionAdapters::IndexDefinition
+    expression = "printf('%s%s%s', first_name, second_name, second_name, third_name)"
+    other_expression = "printf('%s%s%s', first_name, second_name, third_name)"
+    indexes = [
+      definition.new('entities', 'index', false, expression),
+      definition.new('entities', 'another_index', true, other_expression)
+    ]
 
+    allow(ActiveRecord::Base.connection).to receive(:indexes).with(model.table_name).and_return(indexes)
     expect(checker.report).to have_attributes(status: :ok)
   end
 
