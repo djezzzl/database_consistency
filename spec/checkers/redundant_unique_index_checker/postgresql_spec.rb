@@ -257,4 +257,78 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :post
         )
     end
   end
+
+  context 'when indexes treat NULL values differently' do
+    before do
+      unless ActiveRecord.version >= Gem::Version.new('7.1') && ActiveRecord::Base.connection.supports_nulls_not_distinct?
+        skip('Requires ActiveRecord 7.1+ and PostgreSQL 15+')
+      end
+    end
+
+    let(:failed_reports) do
+      indexes = ActiveRecord::Base.connection.indexes(model.table_name)
+      reports = indexes.map { |definition| described_class.new(model, definition).report }
+      reports.select { |report| report.status == :fail }
+    end
+
+    it 'keeps the NULLS NOT DISTINCT index when its name comes later' do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.index %i[first_name], name: 'index', unique: true
+        table.index %i[first_name], name: 'later_index', unique: true, nulls_not_distinct: true
+      end
+
+      expect(failed_reports).to contain_exactly(
+        have_attributes(index_name: 'index', covered_index_name: 'later_index')
+      )
+    end
+
+    it 'keeps the NULLS NOT DISTINCT index when its name comes first' do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.index %i[first_name], name: 'index', unique: true, nulls_not_distinct: true
+        table.index %i[first_name], name: 'later_index', unique: true
+      end
+
+      expect(failed_reports).to contain_exactly(
+        have_attributes(index_name: 'later_index', covered_index_name: 'index')
+      )
+    end
+
+    it 'does not report a NULLS NOT DISTINCT index covered only by columns' do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'another_index', unique: true
+        table.index %i[first_name second_name], name: 'index', unique: true, nulls_not_distinct: true
+      end
+
+      expect(failed_reports).to be_empty
+    end
+
+    it 'reports an index covered by a NULLS NOT DISTINCT index' do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'another_index', unique: true, nulls_not_distinct: true
+        table.index %i[first_name second_name], name: 'index', unique: true
+      end
+
+      expect(failed_reports).to contain_exactly(
+        have_attributes(index_name: 'index', covered_index_name: 'another_index')
+      )
+    end
+
+    it 'reports only the later of two equal NULLS NOT DISTINCT indexes' do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.index %i[first_name], name: 'index', unique: true, nulls_not_distinct: true
+        table.index %i[first_name], name: 'later_index', unique: true, nulls_not_distinct: true
+      end
+
+      expect(failed_reports).to contain_exactly(
+        have_attributes(index_name: 'later_index', covered_index_name: 'index')
+      )
+    end
+  end
 end

@@ -50,13 +50,28 @@ module DatabaseConsistency
           model.connection_pool.with_connection { |conn| conn.indexes(model.table_name) }.find do |another_index|
             next if index.name == another_index.name
 
-            another_index.unique && clause_equals?(another_index) && contain_index?(another_index) &&
-              !duplicate_to_keep?(another_index)
+            covered_by?(another_index)
           end
+      end
+
+      def covered_by?(another_index)
+        another_index.unique && clause_equals?(another_index) && covers_nulls?(another_index) &&
+          contain_index?(another_index) && !duplicate_to_keep?(another_index)
       end
 
       def clause_equals?(another_index)
         another_index.where == index.where
+      end
+
+      # An index with NULLS NOT DISTINCT rejects repeated NULL values, which a regular unique index allows,
+      # so only another index with NULLS NOT DISTINCT can cover it.
+      def covers_nulls?(another_index)
+        !nulls_not_distinct?(index) || nulls_not_distinct?(another_index)
+      end
+
+      # ActiveRecord exposes it since 7.1
+      def nulls_not_distinct?(definition)
+        definition.respond_to?(:nulls_not_distinct) && definition.nulls_not_distinct.present?
       end
 
       def contain_index?(another_index)
@@ -66,6 +81,7 @@ module DatabaseConsistency
 
       def duplicate_to_keep?(another_index)
         index.name < another_index.name &&
+          nulls_not_distinct?(index) == nulls_not_distinct?(another_index) &&
           index_columns.uniq.sort == Helper.extract_index_columns(another_index.columns).uniq.sort
       end
 
