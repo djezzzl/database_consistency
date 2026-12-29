@@ -11,6 +11,11 @@ module DatabaseConsistency
         :index_name
       )
 
+      def report_if_enabled?(configuration)
+        @configuration = configuration
+        super
+      end
+
       private
 
       # We skip check when:
@@ -56,7 +61,19 @@ module DatabaseConsistency
 
       def covered_by?(another_index)
         clause_equals?(another_index) && include_index_as_prefix?(another_index) &&
-          !duplicate_to_keep?(another_index)
+          !duplicate_to_keep?(another_index) && !redundant_unique_index?(another_index)
+      end
+
+      # RedundantUniqueIndexChecker reports such an index for removal, so it can't be relied on.
+      def redundant_unique_index?(another_index)
+        checker = RedundantUniqueIndexChecker.new(model, another_index)
+        return false if @configuration && !unique_checker_enabled?(checker)
+
+        checker.report(catch_errors: false)&.status == :fail
+      end
+
+      def unique_checker_enabled?(checker)
+        checker.class.enabled?(@configuration) && checker.enabled?(@configuration)
       end
 
       def clause_equals?(another_index)

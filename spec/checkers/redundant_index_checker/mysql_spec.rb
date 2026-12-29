@@ -189,4 +189,82 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :mysql do
         )
     end
   end
+
+  context 'when covered by a unique index that is kept over another one with the same columns' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[first_name second_name], name: 'a_unique_index', unique: true
+        table.index %i[second_name first_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'a_unique_index'
+        )
+    end
+  end
+
+  context 'when covered only by a unique index that is redundant itself' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[second_name first_name], name: 'a_unique_index', unique: true
+        table.index %i[first_name second_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :ok,
+          error_slug: nil,
+          error_message: nil
+        )
+    end
+  end
+
+  context 'when covered by a redundant unique index and by an index that is kept' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.string :third_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[first_name third_name], name: 'another_index'
+        table.index %i[second_name], name: 'a_unique_index', unique: true
+        table.index %i[first_name second_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'another_index'
+        )
+    end
+  end
 end
