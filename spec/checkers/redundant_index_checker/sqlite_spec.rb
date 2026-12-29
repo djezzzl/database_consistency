@@ -6,6 +6,43 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
   let(:model) { define_class }
   let(:index) { ActiveRecord::Base.connection.indexes(model.table_name).find { |index| index.name == 'index' } }
 
+  context 'when indexes use explicit collations' do
+    before do
+      define_database_with_entity do |table|
+        table.string :email
+        table.string :name
+      end
+    end
+
+    it 'keeps a collated index when a plain index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE INDEX earlier ON entities (email)')
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a plain index when a collated index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE INDEX earlier ON entities (email collate nocase)')
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities (email)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a plain index when a collated unique index comes later' do
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities (email)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX later ON entities (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a plain index matching a collated prefix' do
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities (email)')
+      ActiveRecord::Base.connection.execute('CREATE INDEX later ON entities (email COLLATE NOCASE, name)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+  end
+
   context 'when another index includes current as prefix' do
     before do
       define_database_with_entity do |table|

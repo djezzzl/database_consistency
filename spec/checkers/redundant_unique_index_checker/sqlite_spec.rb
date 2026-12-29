@@ -6,6 +6,51 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqli
   let(:model) { define_class }
   let(:index) { ActiveRecord::Base.connection.indexes(model.table_name).find { |index| index.name == 'index' } }
 
+  context 'when unique indexes use explicit collations' do
+    before do
+      define_database_with_entity do |table|
+        table.string :email
+        table.string :name
+      end
+    end
+
+    it 'keeps a collated unique index when a plain unique index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a plain unique index when a collated unique index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email collate nocase)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps reordered unique indexes with different collations' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (name, email COLLATE NOCASE)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email, name)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps inherited NOCASE when the earlier unique index specifies BINARY' do
+      ActiveRecord::Base.connection.execute('ALTER TABLE entities ADD COLUMN login TEXT COLLATE NOCASE')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (login COLLATE BINARY)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (login)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps unique indexes with identical explicit collations' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email COLLATE NOCASE)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+  end
+
   context 'when another index is part of current as prefix' do
     before do
       define_database_with_entity do |table|
