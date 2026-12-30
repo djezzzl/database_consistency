@@ -10,13 +10,29 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
     before do
       define_database_with_entity do |table|
         table.string :email
+        table.string :collate
         table.string :name
       end
     end
 
-    it 'keeps a collated index when a plain index comes first' do
+    it 'reports duplicate indexes when the model uses a different table name case' do
+      model.table_name = 'Entities'
       ActiveRecord::Base.connection.execute('CREATE INDEX earlier ON entities (email)')
-      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities (email COLLATE NOCASE)')
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities (email)')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    end
+
+    it 'reports duplicate indexes on a column named collate' do
+      ActiveRecord::Base.connection.execute('CREATE INDEX earlier ON entities ("collate")')
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities ("collate")')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    end
+
+    it 'keeps a collated index when a plain index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE INDEX earlier ON entities ("email")')
+      ActiveRecord::Base.connection.execute('CREATE INDEX "index" ON entities ("email" COLLATE NOCASE)')
 
       expect(checker.report).to have_attributes(status: :ok)
     end

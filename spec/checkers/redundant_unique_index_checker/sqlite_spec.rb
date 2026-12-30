@@ -10,13 +10,37 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqli
     before do
       define_database_with_entity do |table|
         table.string :email
+        table.string :collate
         table.string :name
       end
     end
 
-    it 'keeps a collated unique index when a plain unique index comes first' do
+    it 'reports duplicate indexes when the model uses a different table name case' do
+      model.table_name = 'Entities'
       ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
-      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email COLLATE NOCASE)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    end
+
+    it 'reports duplicate indexes on a column named collate' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities ("collate")')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities ("collate")')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    end
+
+    it 'keeps an explicit collation preceded by a byte order mark' do
+      connection = ActiveRecord::Base.connection
+      connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+      connection.execute("CREATE UNIQUE INDEX \"index\" ON entities (email \uFEFFCOLLATE NOCASE)")
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a collated unique index when a plain unique index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities ("email")')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities ("email" COLLATE NOCASE)')
 
       expect(checker.report).to have_attributes(status: :ok)
     end
