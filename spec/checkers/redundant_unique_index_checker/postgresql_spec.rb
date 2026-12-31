@@ -319,6 +319,23 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :post
       )
     end
 
+    it 'does not report an index covered by an invalid index' do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.index %i[first_name], name: 'index', unique: true
+      end
+
+      # Building the index concurrently fails because of the repeated NULL and leaves an invalid index
+      connection = ActiveRecord::Base.connection
+      connection.execute('INSERT INTO entities (first_name) VALUES (NULL), (NULL)')
+      expect do
+        connection.add_index(:entities, :first_name, name: 'later_index', unique: true, nulls_not_distinct: true,
+                                                     algorithm: :concurrently)
+      end.to raise_error(ActiveRecord::RecordNotUnique)
+
+      expect(failed_reports).not_to include(have_attributes(index_name: 'index'))
+    end
+
     it 'reports only the later of two equal NULLS NOT DISTINCT indexes' do
       define_database_with_entity do |table|
         table.string :first_name
