@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative '../sqlite_index_metadata_examples'
+
 RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqlite do
   subject(:checker) { described_class.new(model, index) }
 
@@ -84,6 +86,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqli
         table.index %i[first_name second_name], name: 'index', unique: true
       end
     end
+
+    include_examples 'unknown SQLite index metadata'
 
     specify do
       expect(checker.report)
