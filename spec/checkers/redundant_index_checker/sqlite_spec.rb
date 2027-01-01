@@ -263,17 +263,14 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
       expect(processor.reports(catch_errors: false)).to contain_exactly('index', 'a_unique_index', 'b_unique_index')
     end
 
-    it 'loads the table indexes once when checking redundant indexes together' do
+    it 'keeps the plain index when the processor reports the covering unique index for removal' do
       allow(DatabaseConsistency::Helper).to receive(:parent_models).and_return([model])
-      connection = model.connection
-      allow(connection).to receive(:indexes).and_call_original
-
       reports = DatabaseConsistency::Processors::IndexesProcessor.new(
         only_checkers: %w[RedundantIndexChecker RedundantUniqueIndexChecker]
       ).reports(catch_errors: false)
 
       expect(reports).to include(have_attributes(index_name: 'index', status: :ok))
-      expect(connection).to have_received(:indexes).with(model.table_name).once
+      expect(reports).to include(have_attributes(index_name: 'b_unique_index', status: :fail))
     end
 
     specify do

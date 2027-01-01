@@ -5,7 +5,6 @@ module DatabaseConsistency
     # The base class for index checkers
     class IndexChecker < BaseChecker
       attr_reader :model, :index
-      attr_writer :indexes
 
       def self.processor
         Processors::IndexesProcessor

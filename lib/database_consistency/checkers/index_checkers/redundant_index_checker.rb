@@ -66,7 +66,6 @@ module DatabaseConsistency
       # RedundantUniqueIndexChecker reports such an index for removal, so it can't be relied on.
       def redundant_unique_index?(another_index)
         checker = RedundantUniqueIndexChecker.new(model, another_index)
-        checker.indexes = indexes
         return false if @configuration && !unique_checker_enabled?(checker)
 
         checker.report(catch_errors: false)&.status == :fail

@@ -16,7 +16,6 @@ module DatabaseConsistency
                 enabled_checkers.flat_map do |checker_class|
                   DebugContext.with(checker: checker_class) do
                     checker = checker_class.new(model, index)
-                    checker.indexes = indexes if checker.is_a?(Checkers::IndexChecker)
                     checker.report_if_enabled?(configuration)
                   end
                 end
