@@ -212,4 +212,133 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
         )
     end
   end
+
+  context 'when covered by a unique index that is kept over another one with the same columns' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[first_name second_name], name: 'a_unique_index', unique: true
+        table.index %i[second_name first_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'a_unique_index'
+        )
+    end
+  end
+
+  context 'when covered only by a unique index that is redundant itself' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[second_name first_name], name: 'a_unique_index', unique: true
+        table.index %i[first_name second_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    it 'supports custom checkers that accept only the model and index' do
+      legacy_checker = Struct.new(:model, :index) do
+        def report_if_enabled?(_configuration)
+          index.name
+        end
+      end
+      processor = DatabaseConsistency::Processors::IndexesProcessor.new
+      allow(processor).to receive(:enabled_checkers).and_return([legacy_checker])
+      allow(DatabaseConsistency::Helper).to receive(:parent_models).and_return([model])
+
+      expect(processor.reports(catch_errors: false)).to contain_exactly('index', 'a_unique_index', 'b_unique_index')
+    end
+
+    it 'keeps the plain index when the processor reports the covering unique index for removal' do
+      allow(DatabaseConsistency::Helper).to receive(:parent_models).and_return([model])
+      reports = DatabaseConsistency::Processors::IndexesProcessor.new(
+        only_checkers: %w[RedundantIndexChecker RedundantUniqueIndexChecker]
+      ).reports(catch_errors: false)
+
+      expect(reports).to include(have_attributes(index_name: 'index', status: :ok))
+      expect(reports).to include(have_attributes(index_name: 'b_unique_index', status: :fail))
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :ok,
+          error_slug: nil,
+          error_message: nil
+        )
+    end
+  end
+
+  context 'when covered by a redundant unique index and by an index that is kept' do
+    before do
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.string :third_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[first_name third_name], name: 'another_index'
+        table.index %i[second_name], name: 'a_unique_index', unique: true
+        table.index %i[first_name second_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report)
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'another_index'
+        )
+    end
+  end
+
+  context 'when covered by a redundant unique index that is not reported because its checker is disabled' do
+    before do
+      allow(DatabaseConsistency::Checkers::RedundantUniqueIndexChecker).to receive(:enabled?).and_return(false)
+
+      define_database_with_entity do |table|
+        table.string :first_name
+        table.string :second_name
+        table.index %i[first_name], name: 'index'
+        table.index %i[second_name first_name], name: 'a_unique_index', unique: true
+        table.index %i[first_name second_name], name: 'b_unique_index', unique: true
+      end
+    end
+
+    specify do
+      expect(checker.report_if_enabled?(DatabaseConsistency::Configuration.new))
+        .to have_attributes(
+          checker_name: 'RedundantIndexChecker',
+          table_or_model_name: model.name,
+          column_or_attribute_name: 'index',
+          status: :fail,
+          error_slug: :redundant_index,
+          error_message: nil,
+          index_name: 'index',
+          covered_index_name: 'b_unique_index'
+        )
+    end
+  end
 end
