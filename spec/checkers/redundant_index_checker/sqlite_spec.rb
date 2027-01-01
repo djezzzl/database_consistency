@@ -250,6 +250,32 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantIndexChecker, :sqlite do
       end
     end
 
+    it 'supports custom checkers that accept only the model and index' do
+      legacy_checker = Struct.new(:model, :index) do
+        def report_if_enabled?(_configuration)
+          index.name
+        end
+      end
+      processor = DatabaseConsistency::Processors::IndexesProcessor.new
+      allow(processor).to receive(:enabled_checkers).and_return([legacy_checker])
+      allow(DatabaseConsistency::Helper).to receive(:parent_models).and_return([model])
+
+      expect(processor.reports(catch_errors: false)).to contain_exactly('index', 'a_unique_index', 'b_unique_index')
+    end
+
+    it 'loads the table indexes once when checking redundant indexes together' do
+      allow(DatabaseConsistency::Helper).to receive(:parent_models).and_return([model])
+      connection = model.connection
+      allow(connection).to receive(:indexes).and_call_original
+
+      reports = DatabaseConsistency::Processors::IndexesProcessor.new(
+        only_checkers: %w[RedundantIndexChecker RedundantUniqueIndexChecker]
+      ).reports(catch_errors: false)
+
+      expect(reports).to include(have_attributes(index_name: 'index', status: :ok))
+      expect(connection).to have_received(:indexes).with(model.table_name).once
+    end
+
     specify do
       expect(checker.report)
         .to have_attributes(
