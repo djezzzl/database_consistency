@@ -1,5 +1,9 @@
 # Changelog
 
+### Unreleased
+
+- Fix `LengthConstraintChecker` when a column's length validations are split, such as `length: { minimum: 5 }` followed by `length: { maximum: 256 }`. Only the first one was checked, so a correct `maximum` could be reported as `length_validator_lower_limit` depending on their order. The checker now uses the first validation with `maximum` or `is`.
+
 ### [3.1.5] - 2026/12/28
 
 - Load a model's schema before reading its validators. Since ActiveRecord 7.0, the first schema load of a model with `encrypts` adds a length validator for each encrypted column with a limit (unless `validate_column_size` is disabled). `ColumnPresenceChecker` and `NumericalityConstraintChecker` failed with "can't add a new key into hash during iteration" when that happened mid-iteration (#255), and `MissingUniqueIndexChecker` and `CaseSensitiveUniqueValidationChecker` could miss those validators. All four checkers now see them.
