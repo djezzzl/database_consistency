@@ -1,5 +1,9 @@
 # Changelog
 
+### Unreleased
+
+- `NullConstraintChecker` recognizes `exclusion: { within: [nil] }`. It only read the `in` option, so the same validation written with `within`, its alias in Rails, was reported as missing.
+
 ### [3.1.5] - 2026/12/28
 
 - Load a model's schema before reading its validators. Since ActiveRecord 7.0, the first schema load of a model with `encrypts` adds a length validator for each encrypted column with a limit (unless `validate_column_size` is disabled). `ColumnPresenceChecker` and `NumericalityConstraintChecker` failed with "can't add a new key into hash during iteration" when that happened mid-iteration (#255), and `MissingUniqueIndexChecker` and `CaseSensitiveUniqueValidationChecker` could miss those validators. All four checkers now see them.
