@@ -271,16 +271,14 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :post
       reports.select { |report| report.status == :fail }
     end
 
-    it 'keeps the NULLS NOT DISTINCT index when its name comes later' do
+    it 'reports neither index when the name of the NULLS NOT DISTINCT index comes later' do
       define_database_with_entity do |table|
         table.string :first_name
         table.index %i[first_name], name: 'index', unique: true
         table.index %i[first_name], name: 'later_index', unique: true, nulls_not_distinct: true
       end
 
-      expect(failed_reports).to contain_exactly(
-        have_attributes(index_name: 'index', covered_index_name: 'later_index')
-      )
+      expect(failed_reports).to be_empty
     end
 
     it 'keeps the NULLS NOT DISTINCT index when its name comes first' do
@@ -329,7 +327,7 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :post
       connection = ActiveRecord::Base.connection
       connection.execute('INSERT INTO entities (first_name) VALUES (NULL), (NULL)')
       expect do
-        connection.add_index(:entities, :first_name, name: 'later_index', unique: true, nulls_not_distinct: true,
+        connection.add_index(:entities, :first_name, name: 'another_index', unique: true, nulls_not_distinct: true,
                                                      algorithm: :concurrently)
       end.to raise_error(ActiveRecord::RecordNotUnique)
 

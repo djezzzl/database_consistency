@@ -87,7 +87,6 @@ module DatabaseConsistency
 
       def duplicate_to_keep?(another_index)
         index.name < another_index.name &&
-          nulls_not_distinct?(index) == nulls_not_distinct?(another_index) &&
           index_columns.uniq.sort == Helper.extract_index_columns(another_index.columns).uniq.sort
       end
 

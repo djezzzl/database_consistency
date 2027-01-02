@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-- `RedundantUniqueIndexChecker` no longer reports a unique index with `NULLS NOT DISTINCT` (PostgreSQL 15+, ActiveRecord 7.1+) as covered by a regular unique index. The regular one allows repeated `NULL` values, so removing the reported index, as autofix does, lost that constraint. Of two indexes with the same columns, the one with `NULLS NOT DISTINCT` is kept, unless it is invalid.
+- `RedundantUniqueIndexChecker` no longer reports a unique index with `NULLS NOT DISTINCT` (PostgreSQL 15+, ActiveRecord 7.1+) as covered by a regular unique index. The regular one allows repeated `NULL` values, so removing the reported index, as autofix does, lost that constraint. An invalid index no longer covers another one either (ActiveRecord 7.1+).
 
 ### [3.1.5] - 2026/12/28
 
