@@ -43,6 +43,36 @@ RSpec.describe DatabaseConsistency::Checkers::NullConstraintChecker, :sqlite, :m
     end
   end
 
+  context 'when has exclusion validation with nil in the within option' do
+    let(:klass) { define_class { |klass| klass.validates_exclusion_of :email, within: [nil] } }
+
+    specify do
+      expect(checker.report).to have_attributes(
+        checker_name: 'NullConstraintChecker',
+        table_or_model_name: klass.name,
+        column_or_attribute_name: 'email',
+        status: :ok,
+        error_slug: nil,
+        error_message: nil
+      )
+    end
+  end
+
+  context 'when has exclusion validation without nil in the within option' do
+    let(:klass) { define_class { |klass| klass.validates_exclusion_of :email, within: ['something'] } }
+
+    specify do
+      expect(checker.report).to have_attributes(
+        checker_name: 'NullConstraintChecker',
+        table_or_model_name: klass.name,
+        column_or_attribute_name: 'email',
+        status: :fail,
+        error_slug: :null_constraint_misses_validator,
+        error_message: nil
+      )
+    end
+  end
+
   context 'when has belongs_to association' do
     if ActiveRecord::VERSION::MAJOR >= 5
       required = { optional: false }

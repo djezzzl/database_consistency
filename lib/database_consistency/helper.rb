@@ -127,7 +127,7 @@ module DatabaseConsistency
     end
 
     def inclusion_validator_values(validator)
-      value = validator.options[:in]
+      value = validator.options[:in] || validator.options[:within]
 
       if value.is_a?(Proc) && value.arity.zero?
         value.call
