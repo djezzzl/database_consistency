@@ -32,6 +32,45 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqli
       expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
     end
 
+    %w[entities Entities].each do |table|
+      it "skips indexes shadowed by a temporary table named #{table}" do
+        connection = ActiveRecord::Base.connection
+        connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+        connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+        connection.execute("CREATE TEMP TABLE #{table} (email TEXT)")
+        connection.execute('CREATE UNIQUE INDEX temp.earlier ON entities (email)')
+        connection.execute('CREATE UNIQUE INDEX temp."index" ON entities (email COLLATE NOCASE)')
+
+        expect(checker.report).to have_attributes(status: :ok, covered_index_name: nil)
+      ensure
+        connection.execute("DROP TABLE IF EXISTS temp.#{table}")
+      end
+    end
+
+    it 'skips a main index whose name matches a temporary index on another table' do
+      connection = ActiveRecord::Base.connection
+      connection.execute('CREATE UNIQUE INDEX earlier ON entities (name)')
+      connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+      connection.execute('CREATE TEMP TABLE other (email TEXT)')
+      connection.execute('CREATE UNIQUE INDEX temp.EARLIER ON other (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok, covered_index_name: nil)
+    ensure
+      connection.execute('DROP TABLE IF EXISTS temp.other')
+    end
+
+    it 'reports duplicate main indexes when a temporary index has an unrelated name' do
+      connection = ActiveRecord::Base.connection
+      connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+      connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+      connection.execute('CREATE TEMP TABLE other (email TEXT)')
+      connection.execute('CREATE UNIQUE INDEX temp.unrelated ON other (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    ensure
+      connection.execute('DROP TABLE IF EXISTS temp.other')
+    end
+
     it 'keeps an explicit collation preceded by a byte order mark' do
       connection = ActiveRecord::Base.connection
       connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')

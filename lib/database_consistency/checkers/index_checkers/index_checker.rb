@@ -41,8 +41,11 @@ module DatabaseConsistency
 
       # SQLite index metadata omits collations, so skip explicit collations and unknown definitions.
       def comparable_sqlite_indexes(conn, indexes)
+        # Unqualified PRAGMA index_info can resolve a same-named temp index on a different table.
         sql = "SELECT name, sql FROM sqlite_master WHERE type = 'index' " \
-              "AND tbl_name = #{conn.quote(model.table_name)} COLLATE NOCASE"
+              "AND tbl_name = #{conn.quote(model.table_name)} COLLATE NOCASE " \
+              'AND NOT EXISTS (SELECT 1 FROM sqlite_temp_master ' \
+              "WHERE type = 'index' AND name = sqlite_master.name COLLATE NOCASE)"
         allowed = conn.select_rows(sql).to_h.select do |_, definition|
           definition&.scan(SQLITE_INDEX_TOKEN)&.none? { |token| token.casecmp?('COLLATE') }
         end
