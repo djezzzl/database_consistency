@@ -58,8 +58,14 @@ module DatabaseConsistency
         false
       end
 
+      # Length validations can be split, so prefer the one that sets an upper bound.
       def validator
-        @validator ||= model.validators.grep(VALIDATOR_CLASS).find do |validator|
+        @validator ||= validators.find { |validator| validator.options.values_at(:maximum, :is).any? } ||
+                       validators.first
+      end
+
+      def validators
+        @validators ||= model.validators.grep(VALIDATOR_CLASS).select do |validator|
           Helper.check_inclusion?(validator.attributes, column.name)
         end
       end
