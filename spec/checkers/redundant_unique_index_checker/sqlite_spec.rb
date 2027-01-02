@@ -1,10 +1,120 @@
 # frozen_string_literal: true
 
+require_relative '../sqlite_index_metadata_examples'
+
 RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqlite do
   subject(:checker) { described_class.new(model, index) }
 
   let(:model) { define_class }
   let(:index) { ActiveRecord::Base.connection.indexes(model.table_name).find { |index| index.name == 'index' } }
+
+  context 'when unique indexes use explicit collations' do
+    before do
+      define_database_with_entity do |table|
+        table.string :email
+        table.string :collate
+        table.string :name
+      end
+    end
+
+    it 'reports duplicate indexes when the model uses a different table name case' do
+      model.table_name = 'Entities'
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    end
+
+    it 'reports duplicate indexes on a column named collate' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities ("collate")')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities ("collate")')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    end
+
+    %w[entities Entities].each do |table|
+      it "skips indexes shadowed by a temporary table named #{table}" do
+        connection = ActiveRecord::Base.connection
+        connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+        connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+        connection.execute("CREATE TEMP TABLE #{table} (email TEXT)")
+        connection.execute('CREATE UNIQUE INDEX temp.earlier ON entities (email)')
+        connection.execute('CREATE UNIQUE INDEX temp."index" ON entities (email COLLATE NOCASE)')
+
+        expect(checker.report).to have_attributes(status: :ok, covered_index_name: nil)
+      ensure
+        connection.execute("DROP TABLE IF EXISTS temp.#{table}")
+      end
+    end
+
+    it 'skips a main index whose name matches a temporary index on another table' do
+      connection = ActiveRecord::Base.connection
+      connection.execute('CREATE UNIQUE INDEX earlier ON entities (name)')
+      connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+      connection.execute('CREATE TEMP TABLE other (email TEXT)')
+      connection.execute('CREATE UNIQUE INDEX temp.EARLIER ON other (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok, covered_index_name: nil)
+    ensure
+      connection.execute('DROP TABLE IF EXISTS temp.other')
+    end
+
+    it 'reports duplicate main indexes when a temporary index has an unrelated name' do
+      connection = ActiveRecord::Base.connection
+      connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+      connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+      connection.execute('CREATE TEMP TABLE other (email TEXT)')
+      connection.execute('CREATE UNIQUE INDEX temp.unrelated ON other (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :fail, covered_index_name: 'earlier')
+    ensure
+      connection.execute('DROP TABLE IF EXISTS temp.other')
+    end
+
+    it 'keeps an explicit collation preceded by a byte order mark' do
+      connection = ActiveRecord::Base.connection
+      connection.execute('CREATE UNIQUE INDEX earlier ON entities (email)')
+      connection.execute("CREATE UNIQUE INDEX \"index\" ON entities (email \uFEFFCOLLATE NOCASE)")
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a collated unique index when a plain unique index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities ("email")')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities ("email" COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps a plain unique index when a collated unique index comes first' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email collate nocase)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps reordered unique indexes with different collations' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (name, email COLLATE NOCASE)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email, name)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps inherited NOCASE when the earlier unique index specifies BINARY' do
+      ActiveRecord::Base.connection.execute('ALTER TABLE entities ADD COLUMN login TEXT COLLATE NOCASE')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (login COLLATE BINARY)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (login)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+
+    it 'keeps unique indexes with identical explicit collations' do
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX earlier ON entities (email COLLATE NOCASE)')
+      ActiveRecord::Base.connection.execute('CREATE UNIQUE INDEX "index" ON entities (email COLLATE NOCASE)')
+
+      expect(checker.report).to have_attributes(status: :ok)
+    end
+  end
 
   context 'when another index is part of current as prefix' do
     before do
@@ -15,6 +125,8 @@ RSpec.describe DatabaseConsistency::Checkers::RedundantUniqueIndexChecker, :sqli
         table.index %i[first_name second_name], name: 'index', unique: true
       end
     end
+
+    include_examples 'unknown SQLite index metadata'
 
     specify do
       expect(checker.report)
