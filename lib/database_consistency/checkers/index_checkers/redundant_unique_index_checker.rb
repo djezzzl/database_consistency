@@ -50,13 +50,34 @@ module DatabaseConsistency
           model.connection_pool.with_connection { |conn| conn.indexes(model.table_name) }.find do |another_index|
             next if index.name == another_index.name
 
-            another_index.unique && clause_equals?(another_index) && contain_index?(another_index) &&
-              !duplicate_to_keep?(another_index)
+            covered_by?(another_index)
           end
+      end
+
+      def covered_by?(another_index)
+        another_index.unique && !invalid?(another_index) && clause_equals?(another_index) &&
+          covers_nulls?(another_index) && contain_index?(another_index) && !duplicate_to_keep?(another_index)
       end
 
       def clause_equals?(another_index)
         another_index.where == index.where
+      end
+
+      # PostgreSQL leaves an invalid index behind when building it concurrently fails, e.g. because of repeated
+      # NULL values. It doesn't guarantee uniqueness. ActiveRecord exposes it since 7.1
+      def invalid?(definition)
+        definition.respond_to?(:valid?) && !definition.valid?
+      end
+
+      # An index with NULLS NOT DISTINCT rejects repeated NULL values, which a regular unique index allows,
+      # so only another index with NULLS NOT DISTINCT can cover it.
+      def covers_nulls?(another_index)
+        !nulls_not_distinct?(index) || nulls_not_distinct?(another_index)
+      end
+
+      # ActiveRecord exposes it since 7.1
+      def nulls_not_distinct?(definition)
+        definition.respond_to?(:nulls_not_distinct) && definition.nulls_not_distinct.present?
       end
 
       def contain_index?(another_index)
